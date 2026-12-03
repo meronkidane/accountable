@@ -3,10 +3,13 @@
 ## Done
 
 - Plan: `docs/intent.md` agreed, after an interview that settled the gaps in scope, users, constraints and success criteria.
+- Design: `docs/spec.md` written, with the requirements and the design for the MVP.
+- Design: three mockups of the dashboard and pipeline made in `docs/mockups/`. Mockup C, Scoreboard, was chosen. Section 4 of the spec records the choice and what it settles, and 3.6 and 3.7 now match it.
 
-## In progress
+## Waiting for answers
 
-- Design: `docs/spec.md` is written. Six concerns at its top are waiting for answers. Next come the three mockups in `docs/mockups/` and the choice of look.
+- The six concerns at the top of `docs/spec.md`. Until they're answered, the spec follows the recommendations.
+- Early in a month, the change on last month (spec 3.7) always shows a drop, because part of a month is compared with a whole one.
 
 ## Not started
 

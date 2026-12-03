@@ -535,8 +535,8 @@ The API sends JSON over HTTP, under `/api`. List requests take these parameters,
 **The app shell**
 
 - **Sidebar.** The sidebar holds the Accountable wordmark and the navigation, under a "Sales" heading so later modules have room beside it. The links are Dashboard, Pipeline, Deals, Contacts and Organizations, and the current page is marked.
-- **Top bar.** The top bar holds the search field (SRCH).
-- **Page title.** Each page starts with its title, the page's only top-level heading. The page's main actions sit beside it, such as "New deal".
+- **Top bar.** The top bar holds the search field (SRCH) and the "New deal" button, on every screen.
+- **Page title.** Each page starts with its title, the page's only top-level heading. The page's other main actions sit beside it, such as "New contact".
 - **Navigation help.**
   - A "Skip to main content" link comes first.
   - The browser tab shows titles such as "Deals · Accountable".
@@ -563,11 +563,11 @@ The dashboard shows:
 - the sales funnel
 - recent activity
 
-The mockups decide the arrangement, with one rule: on a 1,440 by 900 screen, the headline figures and the top of the follow-up list are visible without scrolling. A line in Instrument Serif, such as "Thursday, December 3", may open the page.
+The chosen mockup sets the arrangement (section 4), with one rule: on a 1,440 by 900 screen, the headline figures and the top of the follow-up list are visible without scrolling. The date, such as "Thursday, December 3", follows the page title in Instrument Serif.
 
 **Pipeline**
 
-- **Header.** The page title, the open totals ("Open pipeline $1,240,500 · Expected revenue $512,300 · 46 open deals") and a "New deal" button.
+- **Header.** The page title, and the open totals: the open pipeline, its expected revenue and the number of open deals. "New deal" is the button in the top bar.
 - **Columns.**
   - There are six columns, side by side.
   - On a 1,440-pixel-wide screen, all six fit. On narrower screens, the board scrolls sideways inside its own area.
@@ -592,7 +592,7 @@ The mockups decide the arrangement, with one rule: on a 1,440 by 900 screen, the
 
 **The three tables**
 
-- **Header.** The page title and a "New organization", "New contact" or "New deal" button.
+- **Header.** The page title, with a "New organization" or "New contact" button beside it. The Deals page uses the "New deal" button in the top bar.
 - **Toolbar.** The search box, and the status or stage filter where there is one.
 - **The table.**
   - Each row's name links to the record's page.
@@ -675,7 +675,7 @@ The brand skill is the source. This section applies it and adds the shades that 
 **Surfaces and shape**
 
 - **Surfaces.** The page background is `#F0F4F5`. Panels, cards, dialogs and inputs are white.
-- **Corners.** Panels are rounded to 16 pixels with no outline. Cards are rounded to 12 pixels, buttons and inputs to 8, and badges fully.
+- **Corners.** Panels and the headline tiles are rounded to 18 pixels with no outline. Cards are rounded to 12 pixels, buttons, inputs and the pipeline's column headings to 14, and badges fully.
 - **Depth.** Panels sit flat on the page background. Pipeline cards have a soft shadow, which grows while a card is dragged.
 - **What the brand rules out:**
   - No border on just one edge of a panel or card. Late deals get a badge, not a colored stripe.
@@ -747,13 +747,15 @@ The contrast of each shade, on both white and the page background:
 
 | Role | Font | Size and line height (px) | Weight |
 |---|---|---|---|
-| Page title | Instrument Sans | 28 / 36 | 600 |
+| Page title | Instrument Sans | 30 / 38 | 600 |
 | Panel title | Instrument Sans | 18 / 26 | 600 |
 | Body | Instrument Sans | 15 / 22 | 400 |
 | Tables, lists and form labels | Instrument Sans | 14 / 20 | 400; labels 500 |
 | Small print and badges | Instrument Sans | 13 / 18 | 500 |
-| Headline figures | JetBrains Mono | 32 / 40 | 500 |
-| Money, counts, percentages and dates in tables, cards and charts | JetBrains Mono | as the text around them | 400 |
+| Headline figures | JetBrains Mono | 36 / 44 | 500 |
+| Totals in the pipeline's header | JetBrains Mono | 26 / 34 | 600 |
+| Values on pipeline cards and in column headings | JetBrains Mono | 18 / 24 | 600 |
+| Other money, counts, percentages and dates in tables, cards and charts | JetBrains Mono | as the text around them | 400 |
 | Accent: a greeting, or a line in an empty state | Instrument Serif | 24 to 40 | 400 |
 
 Sizes are set in rem, so the browser's text size setting works. Nothing is smaller than 12 pixels.
@@ -769,7 +771,7 @@ Sizes are set in rem, so the browser's text size setting works. Nothing is small
 - **Labels on these two charts.** Each is labeled with its latest value. With a single series, neither needs a legend.
 - **Open pipeline by stage:** a horizontal bar per open stage in its stage fill. Beside each bar are its value, number of deals and expected revenue.
 - **The funnel:**
-  - Bars from New to Won, centered or aligned to the left; the mockups choose.
+  - Bars from New to Won, centered, and joined by gray connectors.
   - Each bar is in its stage fill.
   - Each bar shows its value, its number of deals and the share that carried on from the stage before.
 - **Labels in general:**
@@ -969,14 +971,43 @@ It runs, in turn, and fails if any test fails:
 
 ## 4. Chosen look
 
-This section is filled in after the mockups: which one was chosen, and why. Until then, 3.7 is the guide.
+**Mockup C, Scoreboard**, chosen on December 3, 2026: `docs/mockups/c-scoreboard.html`, with its screenshot `c-scoreboard.png` beside it. Mockups A (Ledger) and B (Workbench) stay in the folder for reference.
 
-The three mockups of the dashboard and pipeline each follow 3.7, and differ in character. For example, they could differ in:
+Where the mockup and the spec differ, the spec wins. 3.6 and 3.7 now carry the mockup's top bar, corners and type sizes, and this section records the rest of what the mockup settles.
 
-- the sidebar: white, or Midnight with Sea Mist text
-- how the dashboard arranges its figures, charts and follow-ups
-- the funnel's shape, with centered or left-aligned bars
-- how dense the pipeline cards are
+**Why C.** It was the preferred look of the three. Compared with A and B, it:
+
+- puts the four headline figures first and largest, on the brand's colors in the brand's order
+- keeps the follow-ups beside the charts, so the overdue ones are in view without scrolling
+- heads each pipeline column with its stage's tint, so the stage stays clear far down a column
+- marks a win: the card lands highlighted in Won, and a message confirms it
+
+**What it settles**
+
+- **Sidebar.** On the page background, with no panel of its own. The current page is a Sea Green block with Midnight text.
+- **Top bar.** The search field at the left and "New deal" at the right. The page title comes below them. On the dashboard, the date follows the title in Instrument Serif, in `ink-muted`.
+- **Headline figures.**
+  - Four tiles in a row, filled in the brand's order: Sea Green, Marigold and Coral with Midnight text, then Cerulean's text shade `#00779B` with white text (5.1:1).
+  - Each tile shows its label, its figure, and one line under the figure.
+  - The change on last month sits on a small white pill, because its colored text would fail contrast on the tile. Raspberry's text shade on Sea Green is only 2.7:1.
+- **Dashboard arrangement.**
+  - Under the tiles, the follow-ups take the left five-twelfths of the width.
+  - The right seven-twelfths hold, from the top: won by month, the open pipeline by stage, and the funnel.
+  - Won by month is one panel, with the revenue line above the deal bars, sharing one set of months. Its Table button shows both measures.
+  - Recent activity spans the full width below, in two columns, newest first down each column.
+- **The funnel.** Centered bars, joined by gray connectors.
+- **Pipeline header.** The title at the left, and the three open totals at the right as labeled figures.
+- **Pipeline columns.**
+  - Each heading is a rounded block in its stage's badge tint (3.7), with Midnight text.
+  - It holds the stage name and dot, the number of deals, an "Add deal" button, the total, and the expected revenue or "Last 30 days".
+  - The cards sit under it on the page background, with no panel behind the column.
+- **Cards.** White, with the drag handle and the More button at the top right. A card just dropped into Won is outlined in Sea Green strong on the Won tint, and the message appears at the bottom right of the screen.
+- **Narrow screens** (A11Y-6). The tiles go two by two, then one per row. The follow-ups come before the charts, and recent activity becomes one column.
+
+**Where the spec wins**
+
+- **Targets.** Icon buttons are 32 by 32 pixels (3.8). The mockup draws the card buttons at 24 pixels, and the add and close buttons at 28. In the app, the icons can stay that size inside 32-pixel targets.
+- **Data.** The mockup's numbers are samples. The app shows the seed data (3.11).
 
 ## 5. Not in the MVP
 
