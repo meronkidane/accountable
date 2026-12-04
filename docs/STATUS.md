@@ -177,3 +177,9 @@ Three hooks now run checks without being asked. `docs/TECH_STACK.md` says what e
 - **Pre-commit, with lefthook:** formats the staged files and puts them back in the commit, then runs ESLint, ruff check, ty, the frontend's TypeScript check and gitleaks. It takes about a second. Tested by staging badly formatted JavaScript and Python, which went in reformatted, and then an unused variable, a wrong Python return type, a TypeScript type error and a GitHub token, each of which stopped `git commit`.
 - **Claude Code Stop hook:** runs `npm run check:quick` when Claude finishes a turn and sends any failure back once. Its first real run caught missing Node globals in ESLint for `.claude/hooks/`, now fixed.
 - **Claude Code `.env` guard:** refuses Edit, Write, MultiEdit and NotebookEdit on `.env` and `.env.*` other than `.env.example`, and shell commands that name one.
+
+## CI
+
+`.github/workflows/ci.yml` runs one job, `check`, on every push to any branch. It installs gitleaks 8.30.1, checking its checksum, and scans the whole history and the files before anything else, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, with `astral-sh/setup-uv@v10.4.2`, and runs `npm run check` with the Google Chrome already on the runner. If that fails, it uploads the Playwright report. It uses no secrets.
+
+`npm test` keeps Playwright's output in a temporary folder that it deletes, so when `CI` is set it now also writes an HTML report for each Playwright run to `playwright-report/main` and `playwright-report/speed`. Prettier and ESLint skip that folder.

@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/dist/",
       "**/coverage/",
       "test-results/",
+      "playwright-report/",
       "course/",
       "community_contributions/",
       "docs/",

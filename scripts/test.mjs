@@ -100,6 +100,11 @@ const quickChecks = [
   },
 ];
 
+// In CI, each run also writes an HTML report to playwright-report/, which outlives the
+// temporary folder, so CI can upload it when something fails.
+const htmlReport = (project) =>
+  process.env.CI ? { ACCOUNTABLE_E2E_HTML: path.join(ROOT, "playwright-report", project) } : {};
+
 function browserLayer(name, project, count) {
   const file = `${project}.json`;
   return {
@@ -107,7 +112,7 @@ function browserLayer(name, project, count) {
     command: node,
     args: [playwright, "test", `--project=${project}`],
     live: true,
-    env: { ACCOUNTABLE_TEST_WORKERS: String(count), ACCOUNTABLE_E2E_REPORT: report(file) },
+    env: { ACCOUNTABLE_TEST_WORKERS: String(count), ACCOUNTABLE_E2E_REPORT: report(file), ...htmlReport(project) },
     read: () => readPlaywright(text(file)),
   };
 }
