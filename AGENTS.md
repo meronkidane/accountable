@@ -14,6 +14,8 @@ Only read the folder for the current change, the one named after the branch you'
 
 Update `docs/STATUS.md` when you finish a piece of work
 
+At Deploy, after the review fixes and before the merge, follow `docs/IMPROVE.md` to improve the harness.
+
 ## Testing
 
 Run `npm run check` from the project root before calling any work finished, and fix failures until it passes. It runs Prettier, ESLint, ruff format, ruff check, ty and gitleaks, then `npm test`, and fails if any of them fails. Fix what it finds, and don't weaken a rule to get past it. If a rule doesn't suit the project, ask first. `npm run check:quick` skips the end-to-end tests for a faster loop while working, and `npm run format` fixes the formatting.
