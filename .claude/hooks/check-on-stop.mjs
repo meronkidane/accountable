@@ -8,9 +8,11 @@ import { readFileSync } from "node:fs";
 const input = JSON.parse(readFileSync(0, "utf8") || "{}");
 if (input.stop_hook_active) process.exit(0);
 
+// The project root first: the session's cwd is wherever Claude's last command
+// left the shell, and from frontend/ npm finds no check:quick script.
 const npm = process.platform === "win32" ? "npm.cmd" : "npm";
 const result = spawnSync(npm, ["run", "check:quick"], {
-  cwd: input.cwd || process.env.CLAUDE_PROJECT_DIR || process.cwd(),
+  cwd: process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd(),
   encoding: "utf8",
   shell: process.platform === "win32",
   maxBuffer: 64 * 1024 * 1024,

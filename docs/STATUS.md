@@ -88,7 +88,7 @@ A third review of the `mvp` branch against `main` using `docs/REVIEW.md` found t
 ### Important
 
 1. **"Today" froze in an open tab.** The top bar's date and the Late and Overdue chips read the clock once while drawing. A tab left open overnight kept yesterday's date until a full reload, and a deal due yesterday didn't show as late on the Pipeline. Reproduced in Chrome by moving the clock past midnight. (T8, P6) Fixed: `lib/useToday.ts` checks the clock every minute and whenever the window is used again, because timers stop while a laptop sleeps. The dashboard reads its figures again when the day changes, because the backend works them out for one day. The 16 new tests were also run against the code before the fix, and all but the one guarding against needless reads fail there.
-2. **The fixes from the first two reviews aren't committed.** `frontend/vite.config.ts` at the last commit has neither `cors: false` nor `fs.allow`, and the `0002` migration isn't tracked, so merging the branch as committed would bring those problems back. Still open: the plan leaves commits to the project owner, and this has to happen before the merge.
+2. **The fixes from the first two reviews weren't committed.** `frontend/vite.config.ts` had neither `cors: false` nor `fs.allow`, and the `0002` migration wasn't tracked. Fixed: both are committed.
 
 ### Nits
 
@@ -111,6 +111,22 @@ The `dark-mode` change, built to `docs/changes/dark-mode/plan.md`. A sun and moo
 - **Screenshots** of the dashboard and the pipeline in both modes are in `docs/changes/dark-mode/`.
 - **`npm run check` passes**: 764 backend, 725 frontend, 221 end-to-end and 7 speed tests. The first full run had one failure, `pipeline.spec.ts`'s "a deal dragged back from Won follows the rules", which drags in light mode and doesn't touch the theme. It then passed 3 times alone, 108 of 108 with the whole pipeline spec repeated 3 times on 8 workers, and in the next full run. It wasn't reproduced, so its cause is unknown.
 - **Still to do:** the project owner uses both modes and has the final say on how dark mode looks.
+
+### Review
+
+A review of `dark-mode` against `main` using `docs/REVIEW.md` found no Important findings, so nothing was changed. These stay open:
+
+1. **A money label across the edge of the revenue chart's fill** takes one color, so part of it can fail contrast in dark mode. Not reproduced.
+2. **The toggle reads its first state from storage**, not from the class on `<html>`, so the two could disagree if the Shell ever remounted after another tab changed the mode. The Shell doesn't remount today.
+3. **Nit:** the spec's "Text on bright fills" row leaves out the timeline's Call, Email and Note icons and the selected Contacts filter pill.
+4. **Nit:** Q5 sits between Q3 and Q4 in the spec.
+5. **Nit:** `tokens.test.ts` compares the dark and light token names in order, so reordering the `html.dark` block would fail it with nothing wrong.
+
+### Harness
+
+- **The Stop hook ran in the wrong folder.** It used the folder Claude's shell was last left in, so after a command in `frontend/` it failed with `Missing script: "check:quick"` though nothing was wrong. It now runs from the project root. Checked by running it with the shell in `frontend/`: the old hook fails, the new one passes.
+- **The spec fell short of the code in every review so far**, including this one, so `AGENTS.md` now says to check each list and table the change touches.
+- **The one-off `pipeline.spec.ts` failure** has happened once. If it happens again, find its cause rather than rerunning.
 
 ## Running Accountable
 
