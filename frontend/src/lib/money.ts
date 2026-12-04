@@ -1,5 +1,9 @@
+// One formatter for every call: toLocaleString makes a new one each time, which
+// showed up when hundreds of cards render at once.
+const DOLLARS = new Intl.NumberFormat("en-US");
+
 export function money(value: number): string {
-  return `$${value.toLocaleString("en-US")}`;
+  return `$${DOLLARS.format(value)}`;
 }
 
 /** Shortened with the currency, for chart axes: $40k, $1.2M. */

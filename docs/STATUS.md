@@ -9,7 +9,7 @@ The docs were then reorganized for future changes: `docs/spec.md` now describes 
 - **Phase 3, the API:** done. At the 1,000 contacts, 500 deals and 5,000 activities limit, the dashboard's data arrives in about 22ms against a 200ms limit.
 - **Phase 4, tables and forms:** done.
 - **Phase 5, record pages and timelines:** done.
-- **Phase 6, pipeline:** done. The first board used `@dnd-kit/sortable` and had a 241ms task at the limits, so it now has one draggable and a droppable per column, and slides the cards apart itself. The longest task while dragging into a 240-card column is about 70ms to 180ms, against the project owner's limit of about 250ms. `@dnd-kit/sortable` is gone and the spec says why.
+- **Phase 6, pipeline:** done. The first board used `@dnd-kit/sortable` and had a 241ms task at the limits, so it now has one draggable and a droppable per column, and slides the cards apart itself. The longest task while dragging into a 240-card column is under 60ms here, and about 150ms with the CPU slowed threefold, against the project owner's limit of about 250ms. It was 70ms to 180ms, which was over the limit on CI's two-core runner, until a card's text was memoized apart from the card, so the cards that slide aside during a drag only redraw their position. `@dnd-kit/sortable` is gone and the spec says why.
 - **Phase 7, dashboard:** done. It was checked against the mockup at both sizes with sample data, an empty database and data at the limits.
 - **Phase 8, finish the build:** done.
 

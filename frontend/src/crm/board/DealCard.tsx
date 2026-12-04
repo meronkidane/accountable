@@ -21,7 +21,26 @@ function Line({ text, muted }: { text: string; muted?: boolean }) {
   );
 }
 
-function CardContent({ deal, late }: { deal: Deal; late: boolean }) {
+type ContentProps = { deal: Deal; late: boolean };
+
+/** Only what's shown counts. A drop renumbers its column, and that shouldn't redraw every card in it. */
+function sameContent(a: ContentProps, b: ContentProps) {
+  return (
+    a.late === b.late &&
+    a.deal.value === b.deal.value &&
+    a.deal.name === b.deal.name &&
+    a.deal.organization_name === b.deal.organization_name &&
+    a.deal.main_contact_name === b.deal.main_contact_name &&
+    a.deal.probability === b.deal.probability &&
+    a.deal.close_date === b.deal.close_date
+  );
+}
+
+/**
+ * Memoized apart from the card, so a card that only slides aside during a drag
+ * redraws its wrapper and not its text: a drag into a long column moves hundreds.
+ */
+const CardContent = memo(function CardContent({ deal, late }: ContentProps) {
   return (
     <>
       <div className="num flex items-center justify-between text-[19px] leading-[26px] font-medium tracking-[-0.02em]">
@@ -41,7 +60,7 @@ function CardContent({ deal, late }: { deal: Deal; late: boolean }) {
       </div>
     </>
   );
-}
+}, sameContent);
 
 /** Picks a card up, by pointer or keyboard. */
 export type GrabHandlers = {
@@ -61,8 +80,6 @@ type CardProps = {
 };
 
 function sameCard(a: CardProps, b: CardProps) {
-  // Only what's shown counts. A drop renumbers its column, and that shouldn't
-  // redraw every card in it.
   return (
     a.today === b.today &&
     a.dragging === b.dragging &&
@@ -70,13 +87,8 @@ function sameCard(a: CardProps, b: CardProps) {
     a.offset === b.offset &&
     a.grab === b.grab &&
     a.deal.id === b.deal.id &&
-    a.deal.value === b.deal.value &&
-    a.deal.name === b.deal.name &&
-    a.deal.organization_name === b.deal.organization_name &&
-    a.deal.main_contact_name === b.deal.main_contact_name &&
-    a.deal.probability === b.deal.probability &&
-    a.deal.close_date === b.deal.close_date &&
-    a.deal.stage === b.deal.stage
+    a.deal.stage === b.deal.stage &&
+    sameContent({ deal: a.deal, late: false }, { deal: b.deal, late: false })
   );
 }
 
