@@ -35,6 +35,30 @@ describe("talking to the backend", () => {
   });
 });
 
+describe("colors", () => {
+  const styles = readFileSync(path.join(SOURCE, "styles.css"), "utf8");
+  const tokens = new Set([...styles.matchAll(/--color-([a-z-]+):/g)].map((match) => match[1]));
+  const palette =
+    /\b(?:bg|text|border|fill|stroke|ring|outline|decoration|divide|placeholder|caret|accent|shadow|from|via|to)-(black|white|slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)\b/g;
+
+  const sources = code(".").map((file) => path.relative(SOURCE, file));
+
+  it.each(sources)("are only named in styles.css, not in %s", (file) => {
+    const source = readFileSync(path.join(SOURCE, file), "utf8");
+    expect(source).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(source).not.toMatch(/(?<![a-z])(?:rgba?|hsla?|oklch|oklab)\(/);
+    const notTokens = [...source.matchAll(palette)].filter((match) => !tokens.has(match[1]));
+    expect(notTokens.map((match) => match[0])).toEqual([]);
+  });
+
+  it.each(sources)("in %s refer to tokens that exist", (file) => {
+    const named = [...readFileSync(path.join(SOURCE, file), "utf8").matchAll(/--color-([a-z-]+)/g)].map(
+      (match) => match[1],
+    );
+    expect(named.filter((name) => !tokens.has(name))).toEqual([]);
+  });
+});
+
 describe("files that read data", () => {
   it("never pass a plain date to new Date, which reads it as UTC", () => {
     const allowed = /new Date\((\)|shown\))/; // shown comes from a date and time box, which has no zone either way.

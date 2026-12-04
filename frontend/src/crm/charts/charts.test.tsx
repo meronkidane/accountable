@@ -108,6 +108,15 @@ describe("DealsWonChart", () => {
     expect(await expectTooltip("2 deals", "Dec")).not.toContain("so far");
   });
 
+  it("draws its bars in the Won colors, with the current month softer", () => {
+    render(<DealsWonChart months={MONTHS} />);
+    const fills = [...screen.getByRole("img").querySelectorAll(".recharts-bar-rectangle path")].map((bar) =>
+      bar.getAttribute("fill"),
+    );
+    expect(fills.slice(0, -1).every((fill) => fill === "var(--color-won-fill)")).toBe(true);
+    expect(fills.at(-1)).toBe("var(--color-won-soft)");
+  });
+
   it("draws nothing until the panel has a size", () => {
     giveChartsASize({ width: 0, height: 0 });
     render(<DealsWonChart months={MONTHS} />);
@@ -129,6 +138,22 @@ describe("RevenueChart", () => {
     render(<RevenueChart months={MONTHS} />);
     const chart = screen.getByRole("img");
     for (const label of LABELS) expect(within(chart).getByText(label)).toBeTruthy();
+  });
+
+  it("draws its line in the Won color, with month labels in Midnight on the Sea Green fill", () => {
+    render(<RevenueChart months={MONTHS} />);
+    const chart = screen.getByRole("img");
+    const lines = [...chart.querySelectorAll(".recharts-line path")].map((line) => line.getAttribute("stroke"));
+    expect(lines.length).toBeGreaterThan(0);
+    expect(lines.every((stroke) => stroke === "var(--color-won-fill)")).toBe(true);
+    expect(within(chart).getByText("Nov").closest("text")?.getAttribute("fill")).toBe("var(--color-midnight)");
+  });
+
+  it("writes money labels on the Sea Green fill in Midnight, and those above it in ink", () => {
+    render(<RevenueChart months={monthsOf([...Array(11).fill(10000), 90000], Array(12).fill(1))} />);
+    const ink = (label: string) => within(screen.getByRole("img")).getByText(label).closest("text")?.style.fill;
+    expect(["$25k", "$50k", "$75k"].map(ink)).toEqual(Array(3).fill("var(--color-midnight)"));
+    expect(ink("$100k")).toBe("var(--color-ink)");
   });
 
   it("puts short money figures on its axis, up to a round top", () => {
@@ -203,6 +228,15 @@ describe("SalesFunnel", () => {
     for (const value of ["$1,920,500", "$1,573,500", "$1,100,500", "$754,500", "$494,500"]) {
       expect(within(chart).getByText(value)).toBeTruthy();
     }
+  });
+
+  it("labels bright stages in Midnight, white stages in white and Won in Won ink", () => {
+    render(<SalesFunnel stages={FUNNEL} />);
+    const chart = screen.getByRole("img");
+    const ink = (name: string) => within(chart).getByText(name).style.fill;
+    expect(["New", "Qualified", "Proposal"].map(ink)).toEqual(Array(3).fill("var(--color-midnight)"));
+    expect(ink("Negotiation")).toBe("var(--color-white)");
+    expect(ink("Won")).toBe("var(--color-won-ink)");
   });
 
   it("shows the share carried forward between stages, but none above the first", () => {

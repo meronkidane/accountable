@@ -1,7 +1,15 @@
 @import "tailwindcss";
 
-/* Values from docs/mockups/shared.css and the spec's color tokens. */
+/*
+ * Every color in the app is a token here, and nothing else names one. These are the
+ * light mode values, from the spec's color tokens. html.dark below gives each its dark
+ * value. The theme must stay a plain @theme, never @theme inline, so utilities read
+ * the variables at runtime and switching the class recolors everything at once.
+ */
 @theme {
+  /* Tailwind's own palette is cleared, so only these tokens exist as colors. */
+  --color-*: initial;
+
   --color-page: #f0f4f5;
   --color-panel: #ffffff;
   --color-ink: #073b4c;
@@ -18,7 +26,31 @@
   --color-chip-alert: #d23e62;
   --color-late-tint: #fdecf1;
   --color-grid: #e4ecee;
-  --color-bar-soft: #839da5;
+  /* Text on Sea Green, Marigold and Coral fills, which stays dark in both modes. */
+  --color-midnight: #073b4c;
+  /* Text on Cerulean, Raspberry and the small chip shades. */
+  --color-white: #ffffff;
+  /* Won swaps Midnight and Sea Mist in dark mode, so it stays visible on a dark page. */
+  --color-won-fill: #073b4c;
+  --color-won-ink: #cdd8db;
+  --color-won-soft: #839da5;
+  --color-pill: #f0f4f5;
+  /* Link underlines, the funnel's leader lines, the drag slot and scrollbar thumbs. */
+  --color-quiet-line: #cdd8db;
+  --color-scrim: rgb(7 59 76 / 0.4);
+  /*
+   * Tailwind copies a shadow's value into its utility, so a dark value for the shadow
+   * itself would never apply. Its color is a token instead, which stays a variable.
+   */
+  --color-lift-shadow: rgba(7, 59, 76, 0.22);
+  --color-dialog-shadow: rgba(7, 59, 76, 0.24);
+  --color-popover-shadow: rgba(7, 59, 76, 0.2);
+  --color-tooltip-shadow: rgba(7, 59, 76, 0.18);
+
+  --shadow-lift: 0 10px 28px var(--color-lift-shadow);
+  --shadow-dialog: 0 12px 40px var(--color-dialog-shadow);
+  --shadow-popover: 0 8px 28px var(--color-popover-shadow);
+  --shadow-tooltip: 0 6px 20px var(--color-tooltip-shadow);
 
   --font-sans: "Instrument Sans Variable", system-ui, sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
@@ -48,6 +80,51 @@
       transform: scale(1);
     }
   }
+}
+
+/*
+ * Dark mode: every token again, so none can be added for light mode only. The stage
+ * fills, Midnight on them, white and the small chip shades keep their value. Won swaps
+ * Midnight and Sea Mist so it stays visible on a dark page.
+ */
+html.dark {
+  color-scheme: dark;
+
+  --color-page: #04232e;
+  --color-panel: #000000;
+  --color-ink: #cdd8db;
+  --color-muted: #86a0a8;
+  --color-sea-green: #06d6a0;
+  --color-sea-green-text: #5ee6c0;
+  --color-marigold: #ffc145;
+  --color-marigold-text: #ffd27a;
+  --color-coral: #f78c6b;
+  --color-cerulean: #118ab2;
+  --color-raspberry: #ef476f;
+  --color-sea-mist: #cdd8db;
+  --color-chip-info: #107fa4;
+  --color-chip-alert: #d23e62;
+  --color-late-tint: #3a1421;
+  --color-grid: #1f3f49;
+  --color-midnight: #073b4c;
+  --color-white: #ffffff;
+  --color-won-fill: #cdd8db;
+  --color-won-ink: #073b4c;
+  --color-won-soft: #6e8a92;
+  --color-pill: #0f3a47;
+  --color-quiet-line: #2e5562;
+  --color-scrim: rgb(0 0 0 / 0.6);
+  --color-lift-shadow: rgba(0, 0, 0, 0.6);
+  --color-dialog-shadow: rgba(0, 0, 0, 0.7);
+  --color-popover-shadow: rgba(0, 0, 0, 0.6);
+  --color-tooltip-shadow: rgba(0, 0, 0, 0.55);
+}
+
+/* Light messages keep Sonner's own look. Dark ones take the tokens. */
+html.dark [data-sonner-toaster] {
+  --normal-bg: var(--color-panel);
+  --normal-border: var(--color-grid);
+  --normal-text: var(--color-ink);
 }
 
 @layer base {
@@ -90,7 +167,7 @@
 
 @utility link {
   text-decoration: underline;
-  text-decoration-color: var(--color-sea-mist);
+  text-decoration-color: var(--color-quiet-line);
   text-underline-offset: 3px;
 
   &:hover {
@@ -151,7 +228,7 @@
 
   .btn-primary {
     background: var(--color-sea-green);
-    color: var(--color-ink);
+    color: var(--color-midnight);
   }
 
   .btn-secondary {
@@ -161,7 +238,7 @@
 
   .btn-danger {
     background: var(--color-raspberry);
-    color: #fff;
+    color: var(--color-white);
   }
 
   .icon-btn {

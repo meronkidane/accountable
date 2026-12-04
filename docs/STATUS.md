@@ -99,6 +99,19 @@ Both still open:
 
 `npm test` now runs 1,368 tests.
 
+## Dark mode
+
+The `dark-mode` change, built to `docs/changes/dark-mode/plan.md`. A sun and moon button at the right end of the top bar switches every page between light and dark mode. Light is the default, and the choice is remembered in this browser and applied before the first paint.
+
+- **Light mode is unchanged.** Before any change, every screen, dialog, the picker, a message and the not-found page were screenshotted in light mode at 1440 by 900. After moving every color to a token, and again after moving the stylesheet into `index.html`, they matched pixel for pixel. After the toggle went in, the only difference on every screen is the right end of the top bar.
+- **Colors live in `styles.css` only.** `layout.test.ts` fails on any hex, `rgb()` or palette color elsewhere, and on a `var(--color-…)` that names no token. Tailwind's own palette is cleared. Shadows have color tokens, because Tailwind copies a shadow's value into its utility, where a dark value wouldn't reach it.
+- **Contrast:** `tokens.test.ts` recomputes every pair in both modes with the WCAG formula. Every figure already in the spec was right. Three new rows went into the token table.
+- **Found in the dark walk-through:** the revenue chart's money labels sat on the Sea Green fill in Sea Mist, at 1.3:1. A label on the fill is now in Midnight, and one above it in ink, which leaves light mode as it was.
+- **Checked by hand in Chrome**, in dark mode at 1440 by 900 and 1280 by 720, with sample data and an emptied database: every screen, both dialogs, the picker, a message, a chart tooltip, the drag slot and the date boxes, with no console errors. The stored mode puts the class on `<html>` before React mounts, and with storage refused the app opens light with nothing in the console.
+- **Screenshots** of the dashboard and the pipeline in both modes are in `docs/changes/dark-mode/`.
+- **`npm run check` passes**: 764 backend, 725 frontend, 221 end-to-end and 7 speed tests. The first full run had one failure, `pipeline.spec.ts`'s "a deal dragged back from Won follows the rules", which drags in light mode and doesn't touch the theme. It then passed 3 times alone, 108 of 108 with the whole pipeline spec repeated 3 times on 8 workers, and in the next full run. It wasn't reproduced, so its cause is unknown.
+- **Still to do:** the project owner uses both modes and has the final say on how dark mode looks.
+
 ## Running Accountable
 
 This runs on your own computer, and nothing you enter leaves it.

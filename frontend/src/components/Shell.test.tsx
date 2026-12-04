@@ -66,6 +66,16 @@ describe("the shell around every page", () => {
     show("/");
     expect(screen.getByText("Mar 7, 2026")).toBeTruthy();
   });
+
+  it("has the light and dark mode toggle in the top bar, after today's date", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(2026, 2, 7, 9, 30));
+    show("/");
+    const toggle = screen.getByRole("button", { name: "Switch to dark mode" });
+    const date = screen.getByText("Mar 7, 2026");
+    expect(toggle.closest("header")).toBe(date.closest("header"));
+    expect(date.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("a page header", () => {

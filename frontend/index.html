@@ -5,6 +5,18 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" href="data:," />
     <title>Accountable</title>
+    <script>
+      // Applies the remembered mode before the first paint, so a dark page never flashes
+      // light. It runs before any module loads, so it repeats MODE_KEY and DARK_CLASS from
+      // src/lib/theme.ts, and src/theme-script.test.ts checks they agree.
+      try {
+        if (localStorage.getItem("accountable-mode") === "dark") document.documentElement.classList.add("dark");
+      } catch {
+        // A browser that refuses storage opens in light mode.
+      }
+    </script>
+    <!-- Linked here, not imported from main.tsx, so the first paint waits for the colors. -->
+    <link rel="stylesheet" href="/src/styles.css" />
   </head>
   <body>
     <div id="root"></div>

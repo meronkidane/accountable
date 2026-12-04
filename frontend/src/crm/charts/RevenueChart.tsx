@@ -3,10 +3,13 @@ import { Area, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 
 import { money, shortMoney } from "../../lib/money";
 import type { Dashboard } from "../queries";
 import { ChartTooltip } from "./ChartTooltip";
-import { REVENUE_MARGIN, revenueEdges, useSize } from "./geometry";
+import { REVENUE_MARGIN, revenueEdges, revenueY, useSize } from "./geometry";
 import { MonthsTable } from "./MonthsTable";
 
-const AXIS_TEXT = { fill: "var(--color-ink)", fontSize: 12, fontFamily: "var(--font-mono)", fontWeight: 500 };
+const AXIS_TEXT = { fontSize: 12, fontFamily: "var(--font-mono)", fontWeight: 500 };
+const MONEY_TEXT = { ...AXIS_TEXT, fill: "var(--color-ink)" };
+// Text on the Sea Green fill, such as the month labels, is Midnight in both modes.
+const ON_FILL_TEXT = { ...AXIS_TEXT, fill: "var(--color-midnight)" };
 
 function niceTop(value: number) {
   const power = 10 ** Math.floor(Math.log10(value));
@@ -33,11 +36,14 @@ function Tip({ active, payload }: TipProps) {
   return <ChartTooltip value={money(row.revenue)} label={row.current ? `${row.label} so far` : row.label} />;
 }
 
-type TickProps = { x?: number; y?: number; payload?: { value: number } };
+type TickProps = { x?: number; y?: number; payload?: { value: number }; fillTop: number };
 
-function MoneyTick({ x = 0, y = 0, payload }: TickProps) {
+/** A money label sits just above its grid line, and on the fill when the fill is higher. */
+function MoneyTick({ x = 0, y = 0, payload, fillTop }: TickProps) {
+  const baseline = y - 5;
+  const onFill = baseline - 6 > fillTop;
   return (
-    <text x={x + 6} y={y - 5} textAnchor="end" style={AXIS_TEXT}>
+    <text x={x + 6} y={baseline} textAnchor="end" style={onFill ? ON_FILL_TEXT : MONEY_TEXT}>
       {shortMoney(payload?.value ?? 0)}
     </text>
   );
@@ -47,7 +53,7 @@ type DotProps = { cx?: number; cy?: number; payload?: Row };
 
 function EndDot({ cx, cy, payload }: DotProps) {
   if (!payload?.current || cx === undefined || cy === undefined) return null;
-  return <circle cx={cx} cy={cy} r={5} fill="var(--color-ink)" stroke="#fff" strokeWidth={2} />;
+  return <circle cx={cx} cy={cy} r={5} fill="var(--color-won-fill)" stroke="var(--color-panel)" strokeWidth={2} />;
 }
 
 export function RevenueChart({ months }: { months: Dashboard["months"] }) {
@@ -57,6 +63,8 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
   const shown =
     size.width > REVENUE_MARGIN.left + REVENUE_MARGIN.right && size.height > REVENUE_MARGIN.top + REVENUE_MARGIN.bottom;
   const edges = revenueEdges(size.width, size.height, months.length, top);
+  // The fill is level from the current month to the panel's right edge, where the money labels are.
+  const fillTop = revenueY(months[last].revenue, size.height, top, edges.bottom);
 
   const rows: Row[] = [
     { x: edges.left, fill: months[0].revenue },
@@ -104,7 +112,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
               mirror
               axisLine={false}
               tickLine={false}
-              tick={AXIS_TEXT}
+              tick={ON_FILL_TEXT}
               interval={0}
             />
             <YAxis
@@ -114,11 +122,11 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
               mirror
               axisLine={false}
               tickLine={false}
-              tick={<MoneyTick />}
+              tick={<MoneyTick fillTop={fillTop} />}
               tickMargin={12}
               allowDataOverflow
             />
-            <Tooltip content={<Tip />} cursor={{ stroke: "var(--color-ink)", strokeWidth: 1 }} />
+            <Tooltip content={<Tip />} cursor={{ stroke: "var(--color-won-fill)", strokeWidth: 1 }} />
             <Area
               type="linear"
               dataKey="fill"
@@ -131,7 +139,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
             <Line
               type="linear"
               dataKey="solid"
-              stroke="var(--color-ink)"
+              stroke="var(--color-won-fill)"
               strokeWidth={2}
               dot={false}
               activeDot={false}
@@ -140,7 +148,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
             <Line
               type="linear"
               dataKey="dashed"
-              stroke="var(--color-ink)"
+              stroke="var(--color-won-fill)"
               strokeWidth={2}
               strokeDasharray="4 4"
               dot={<EndDot />}

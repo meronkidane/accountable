@@ -313,10 +313,10 @@ backend/accountable/
     sample_data.py                sample records, dated from a given day
     routers/                      meta, organizations, contacts, deals, activities, dashboard
 backend/tests/
-frontend/index.html               includes the small inline script that applies the remembered mode before the first paint
+frontend/index.html               the small inline script that applies the remembered mode, and the link to styles.css, both before the first paint
 frontend/src/
-  main.tsx, App.tsx, styles.css   styles.css holds both modes' color tokens
-  lib/                            fetch client, money and date formatting
+  main.tsx, App.tsx, styles.css   styles.css holds both modes' color tokens, and index.html links it rather than main.tsx
+  lib/                            fetch client, money and date formatting, theme.ts for reading and applying the mode
   components/                     Shell, ThemeToggle, DataTable, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
   crm/
     queries.ts, deals.ts, Timeline.tsx
@@ -484,7 +484,7 @@ A timeline merges activities and stage changes in the backend, removes duplicate
 
 - **Data:** TanStack Query holds all server data, and it refetches when the window regains focus. After any write, invalidate everything. With one user and this little data, that's simple and hard to get wrong.
 - **Today:** the page can stay open for days, so anything on screen that depends on the date uses `useToday`, which checks the clock every minute and whenever the window is used again. The dashboard reads its figures again when the day changes.
-- **Light and dark mode:** every color is a token in `styles.css`, defined once for light mode and once for dark mode, and nothing else names a color. Dark mode is a class on the `<html>` element, set by an inline script in `index.html` from local storage before the first paint, and changed by the toggle. Charts, Radix dialogs and Sonner messages take their colors from the same tokens. No package is added for it.
+- **Light and dark mode:** every color is a token in `styles.css`, defined once for light mode and once for dark mode, and nothing else names a color. Dark mode is a class on the `<html>` element, set by an inline script in `index.html` from local storage before the first paint, and changed by the toggle. `index.html` links `styles.css` itself, because a stylesheet imported from JavaScript would arrive after the first paint. The theme stays a plain `@theme`, never `@theme inline`, so utilities read the tokens at runtime, and Tailwind's own palette is cleared so the tokens are the only colors. Tailwind copies a shadow's value into its utility, so each shadow's color is a token of its own. Charts, Radix dialogs and Sonner messages take their colors from the same tokens. Light messages keep Sonner's own look, and dark ones are mapped to the tokens. The mode lives in the class and in the toggle's own state, so a switch re-renders nothing else. No package is added for it.
 - **Instant updates:** only the pipeline move and the follow-up tick update the screen before the server replies, and both roll back on failure.
 - **Board figures:** worked out in the browser from the deals list, so they change as a card lands. They use the same formula as the backend, with a unit test on each side using the same cases.
 - **Dragging:** a 6px move starts a drag, so a click still opens the deal. Keyboard dragging comes from dnd-kit's keyboard sensor. Cards are memoized to stay smooth at 500 deals, and a card's text is memoized apart from the card, so the cards that slide aside during a drag only redraw their position. Columns aren't virtualized, because that conflicts with dropping a card anywhere. Each column is a droppable, and the board has one draggable that's pointed at a card as it's picked up. While a card is dragged, the others slide apart around a pale slot showing where it will land, and the gap closes behind it. `@dnd-kit/sortable` was dropped: its per-card hooks re-render every card each time a drag crosses a card, which took 241ms at 500 deals. The longest task on this board is under 60ms, and about 150ms with the CPU slowed threefold, which keeps it under the limit on CI's two-core runner.
@@ -579,9 +579,14 @@ Each token has a light and a dark value, and the mode picks which one applies. E
 | Small chip, Alert | `#D23E62`, white text (4.56:1) | Same | Late, Overdue and Lost chips |
 | Late tint | `#FDECF1` (Midnight text 10.61:1) | `#3A1421` (Sea Mist text 11.09:1) | Late cards |
 | Won fill | `#073B4C` Midnight, Sea Mist text (8.30:1) | `#CDD8DB` Sea Mist, Midnight text (8.30:1) | Won chips and fills, revenue line, deals-won bars |
-| Won, this month | The current lighter tint of Midnight | `#6E8A92` (5.71:1 on Panel) | The deals-won bar for the current month |
-| Grid line | The current pale grid line | `#1F3F49` | Chart grid lines |
-| Pill | The current pale pill | `#0F3A47` (Sea Mist text 8.41:1) | The funnel's percentage pills |
+| Won, this month | `#839DA5` | `#6E8A92` (5.71:1 on Panel) | The deals-won bar for the current month |
+| Grid line | `#E4ECEE` | `#1F3F49` | Chart grid lines |
+| Pill | `#F0F4F5`, the same as Page | `#0F3A47` (Sea Mist text 8.41:1) | The funnel's percentage pills |
+| Text on bright fills | `#073B4C` Midnight (Sea Green 6.40:1, Marigold 7.46:1, Coral 5.13:1) | Same | Text on Sea Green, Marigold and Coral: chips, column headers, the current section, Primary buttons, the pipeline band, the funnel, and the revenue chart's labels on its fill |
+| White | `#FFFFFF` | Same | Text on Cerulean, Raspberry and the small chip shades |
+| Quiet line | `#CDD8DB` Sea Mist (1.45:1 on Panel) | `#2E5562` (2.59:1 on Panel, 2.02:1 on Page) | Link underlines, the funnel's leader lines, the drag slot and scrollbar thumbs. Never text |
+| Backdrop | Midnight at 40% | Black at 60% | Behind dialogs |
+| Shadows | Midnight at 18% to 24% | Black at 55% to 70% | The lifted card, dialogs, the record picker and chart tooltips |
 
 Light mode keeps every value it had before dark mode was added, so it looks exactly as it did apart from the toggle.
 
@@ -637,7 +642,7 @@ Numbers are always in JetBrains Mono, so columns of figures line up. Instrument 
 
 ### Charts
 
-- **Line chart:** a 2px line in the Won fill color (Midnight in light mode, Sea Mist in dark mode) over a solid Sea Green area that runs to the panel's left, right and bottom edges. The fill brings in the brand's primary color without losing the line. The money axis sits inside the panel on the right, and the month labels sit on the fill, in Midnight in both modes, because Sea Mist on Sea Green is only 1.3:1. The revenue figure sits at the top left on a backing in the panel color, so grid lines don't run through it.
+- **Line chart:** a 2px line in the Won fill color (Midnight in light mode, Sea Mist in dark mode) over a solid Sea Green area that runs to the panel's left, right and bottom edges. The fill brings in the brand's primary color without losing the line. The money axis sits inside the panel on the right, and the month labels sit on the fill, in Midnight in both modes, because Sea Mist on Sea Green is only 1.3:1. A money label that sits on the fill is in Midnight too, and one above it is in ink. The revenue figure sits at the top left on a backing in the panel color, so grid lines don't run through it.
 - **Line's current month:** the last segment is dashed, so an unfinished month doesn't look like a fall in sales.
 - **Bar chart:** thin bars in the Won fill color with 4px rounded tops. The current month uses the Won, this month token, labeled "so far".
 - **Sales funnel:** stacked segments narrowing from top to bottom, in stage colors, with 2px gaps and softly rounded corners. The top edge of each segment is as wide as the value that reached it, and the last segment tapers a little further so the shape ends in a neat spout. Each stage name sits inside its segment in the stage's text color. Its full value sits to the right in ink, joined by a dotted leader line. The percentage carried forward sits in a pill, in the Pill token, level with the join between two stages, because it describes the step between them. Build it with Recharts' `FunnelChart` and a custom `shape`.
@@ -770,10 +775,11 @@ There's no sign-in, so the app relies on being reachable only from this computer
 | Real use | Everything | By hand, below |
 | Layout, console, keyboard, Chrome | N3, Q2, Q3, Q4 | `e2e/quality.spec.ts` |
 | Light and dark mode, and remembering the choice after a reload | N7, N8 | `e2e/theme.spec.ts` |
-| Dark mode contrast | Q5, [Color tokens](#color-tokens) | Checked by eye, with the figures in the token table |
+| Dark mode contrast | Q5, [Color tokens](#color-tokens) | `frontend/src/tokens.test.ts`, which also pins light mode's values and checks every token has a dark value, then by eye |
 | Speed at the limits | Q1 | `e2e/stress.spec.ts` |
 | Keeping data on this computer | Security | `e2e/security.spec.ts`, `backend/tests/test_every_route.py`, `backend/tests/test_security.py` |
 | When things go wrong | N4, N6, F10, F11, D1, P4 | `e2e/failures.spec.ts`, `frontend/src/crm/forms/forms.test.tsx`, `frontend/src/crm/queries.test.tsx` |
-| Layout rules | [Layout rules](#layout-rules) | `backend/tests/test_layout.py`, `frontend/src/layout.test.ts` |
+| Layout rules, and no color named outside `styles.css` | [Layout rules](#layout-rules), [Frontend](#frontend) | `backend/tests/test_layout.py`, `frontend/src/layout.test.ts` |
+| The inline mode script agreeing with `lib/theme.ts` | N8 | `frontend/src/theme-script.test.ts` |
 
 **By hand:** before a change that touches what people see is called done, the agent uses what it touched in a real browser at 1440 by 900 and 1280 by 720, the way a salesperson would, with sample data and an emptied database. It looks at each screen it changed in both light and dark mode, compares it with the chosen mockup where the mockup shows it, and checks there are no errors in the console. Then the project owner uses it and has the final say, including on how it looks. Passing tests is necessary, but it isn't enough.

@@ -51,3 +51,8 @@ export function revenueEdges(width: number, height: number, months: number, top:
     bottom: (-top * bottom) / (height - above - bottom),
   };
 }
+
+/** How far down the revenue chart a dollar value sits, in pixels, at this height. */
+export function revenueY(value: number, height: number, top: number, bottom: number) {
+  return REVENUE_MARGIN.top + ((top - value) / (top - bottom)) * (height - REVENUE_MARGIN.top);
+}

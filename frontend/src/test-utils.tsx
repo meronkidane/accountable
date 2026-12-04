@@ -85,3 +85,16 @@ export function user() {
   // Radix sets pointer-events on the body while a dialog is open.
   return userEvent.setup({ pointerEventsCheck: 0 });
 }
+
+/** Makes local storage throw, as it does when a browser setting refuses it. */
+export function refuseStorage(method: "getItem" | "setItem") {
+  vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+    throw new DOMException("The user denied access to storage", "SecurityError");
+  });
+}
+
+/** Puts the page back in light mode with nothing remembered. */
+export function forgetMode() {
+  localStorage.clear();
+  document.documentElement.classList.remove("dark");
+}
