@@ -1,4 +1,6 @@
-The MVP is built and its automated tests pass. `docs/intent.md` says what it is, `docs/spec.md` has the requirements and design, `docs/TECH_STACK.md` has the stack, and `docs/plan.md` is the build plan that was followed. Stage 6 is complete.
+The MVP is built and its automated tests pass. `docs/spec.md` describes the product as it stands, with its requirements and design, and `docs/TECH_STACK.md` has the stack. The MVP's intent and the build plan that was followed are in `docs/changes/mvp/`. Stage 6 is complete.
+
+The docs were then reorganized for future changes: `docs/spec.md` now describes the whole product and is the authority, and each change gets its own `docs/changes/<branch name>/` folder with its `intent.md` and `plan.md`.
 
 ## Build progress
 
