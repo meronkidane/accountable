@@ -1,0 +1,142 @@
+@import 'tailwindcss';
+
+/* The tokens of spec 3.7. Only these colors exist: Tailwind's own palette is switched off. */
+@theme {
+  --color-*: initial;
+  --color-white: #ffffff;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-page: #f0f4f5;
+  --color-surface: #ffffff;
+  --color-ink: #073b4c;
+  --color-ink-muted: #456c79;
+  --color-line: #cdd8db;
+  --color-control: #6a8994;
+  --color-focus: #118ab2;
+
+  --color-green: #06d6a0;
+  --color-green-strong: #009d75;
+  --color-green-text: #007d5c;
+  --color-green-tint: #d7f8f0;
+  --color-marigold: #ffc145;
+  --color-marigold-strong: #b48100;
+  --color-marigold-text: #8f6600;
+  --color-marigold-tint: #fff5e1;
+  --color-coral: #f78c6b;
+  --color-coral-strong: #d46d4d;
+  --color-coral-text: #b34f30;
+  --color-coral-tint: #feede7;
+  --color-cerulean: #118ab2;
+  --color-cerulean-strong: #118ab2;
+  --color-cerulean-text: #00779b;
+  --color-cerulean-tint: #d9ecf3;
+  --color-raspberry: #ef476f;
+  --color-raspberry-strong: #ef476f;
+  --color-raspberry-text: #d12557;
+  --color-raspberry-tint: #fce2e8;
+  --color-slate: #6a8994;
+  --color-slate-tint: #cdd8db;
+
+  --font-sans: 'Instrument Sans Variable', system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --radius-panel: 1.125rem;
+  --radius-control: 0.875rem;
+  --radius-card: 0.75rem;
+
+  /* The type scale, in rem so the browser's text size setting works. */
+  --text-title: 1.875rem;
+  --text-title--line-height: 2.375rem;
+  --text-panel: 1.125rem;
+  --text-panel--line-height: 1.625rem;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.375rem;
+  --text-list: 0.875rem;
+  --text-list--line-height: 1.25rem;
+  --text-small: 0.8125rem;
+  --text-small--line-height: 1.125rem;
+  --text-tiny: 0.75rem;
+  --text-tiny--line-height: 1.125rem;
+  --text-figure: 2.25rem;
+  --text-figure--line-height: 2.75rem;
+  --text-total: 1.625rem;
+  --text-total--line-height: 2.125rem;
+  --text-card-value: 1.125rem;
+  --text-card-value--line-height: 1.5rem;
+  --text-accent: 1.625rem;
+  --text-accent--line-height: 2rem;
+
+  --shadow-card: 0 1px 2px rgb(7 59 76 / 0.05), 0 4px 14px rgb(7 59 76 / 0.05);
+  --shadow-lifted: 0 14px 36px rgb(7 59 76 / 0.2), 0 2px 6px rgb(7 59 76 / 0.08);
+
+  --breakpoint-wide: 64rem;
+}
+
+@layer base {
+  html {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 100%;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+  }
+  :focus-visible,
+  [data-focus-visible] {
+    outline: 2px solid var(--color-focus);
+    outline-offset: 2px;
+  }
+  [data-rac][data-focused]:not([data-focus-visible]) {
+    outline: none;
+  }
+  .num {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  button,
+  [role='button'] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [data-disabled] {
+    cursor: not-allowed;
+  }
+  /* Focus never hides behind anything that stays on screen. */
+  html {
+    scroll-padding: 6rem 0 6rem;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@utility sr-only-focusable {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  &:focus {
+    position: fixed;
+    width: auto;
+    height: auto;
+    clip-path: none;
+    left: 1rem;
+    top: 1rem;
+    z-index: 100;
+  }
+}
