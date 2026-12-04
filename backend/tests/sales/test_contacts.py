@@ -59,3 +59,11 @@ def test_deleting_deletes_their_activities(client, build):
     assert client.get(f"/api/contacts/{c['id']}/delete-check").json()["activities"] == 2
     client.delete(f"/api/contacts/{c['id']}")
     assert client.patch(f"/api/activities/{act['id']}", json={"done": False}).status_code == 404
+
+
+def test_blocking_deals_sort_without_regard_to_case(client, build):  # spec 3.2
+    org, contact, _ = build.setup(deals=0)
+    for name in ("bravo", "Alpha", "charlie"):
+        build.deal(org["id"], contact["id"], name=name)
+    check = client.get(f"/api/contacts/{contact['id']}/delete-check").json()
+    assert [b["name"] for b in check["blockers"]] == ["Alpha", "bravo", "charlie"]

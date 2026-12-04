@@ -104,6 +104,16 @@ export function TimelineEntry({
   );
 }
 
+export function uniqueEntries<T extends { kind: string; id: number }>(entries: T[]): T[] {
+  const seen = new Set<string>();
+  return entries.filter((e) => {
+    const key = `${e.kind}-${e.id}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 export function Timeline({ kind, id, title = 'Timeline' }: { kind: 'deal' | 'contact'; id: number; title?: string }) {
   const timeline = useTimeline(kind, id);
   const queryClient = useQueryClient();
@@ -111,7 +121,8 @@ export function Timeline({ kind, id, title = 'Timeline' }: { kind: 'deal' | 'con
   const [editing, setEditing] = useState<Entry | null>(null);
   const [deleting, setDeleting] = useState<Entry | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const entries = timeline.data?.pages.flatMap((p) => p.items) ?? [];
+  // Pages come by offset, so an entry logged while the timeline is open can appear on two pages. Show it once.
+  const entries = uniqueEntries(timeline.data?.pages.flatMap((p) => p.items) ?? []);
   const refresh = () => refreshAfterChange(queryClient);
 
   const markDone = async (entry: Entry, done: boolean) => {

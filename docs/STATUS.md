@@ -42,6 +42,16 @@ Your data is in `data/accountable.db`. Delete that file to start again from the 
 - Visually hidden text inside the board and the tables made the whole page scroll sideways at 320 pixels.
 - The board shows the first 100 cards of a column with "Show more" (spec 3.9), and its cards no longer redraw their contents on every pointer move. With the large dataset, a drag costs about 25 ms per pointer move in a built app, and about 45 ms on the development server.
 
+## Found in review (against `docs/REVIEW.md`)
+
+The review of the `mvp` branch against `main` found these. Each is fixed, with a test that covers it. Afterwards `npm test` passes: 57 frontend unit tests, 156 backend tests and 64 end-to-end tests.
+
+- **Important (bug), STAGE-4:** changing a deal between Won and Lost in the edit form kept its old close date. The form set today only when an open deal closed, and the backend let the form's unchanged date overwrite the today that the stage change had just set. Now the form sets today whenever the stage changes to Won or Lost, and the backend keeps today unless the request brings a different date.
+- **Bug, A11Y-3 and PIPE-6:** Move up and Move down in a card's menu announced "moved" even when the server refused the move, just after announcing that it couldn't be moved. Now only a saved move is announced.
+- **Security:** `.claude/settings.json` let every agent run any `sed` command without asking, including `sed -i` on any file, and the plan didn't call for it. Removed.
+- **Nit, spec 3.2:** the records listed when a delete or a change of organization is blocked were sorted with case mattering. They now sort without regard to case, as the tables do.
+- **Nit, ACT-2:** "Show older" in a timeline pages by offset, so an entry logged while a long timeline was open could show twice. The timeline now shows each entry once.
+
 ## The look, checked against mockup C
 
 Screenshots of the running app beside `docs/mockups/c-scoreboard.html` at 1,440 pixels (LOOK-4), in `.playwright-mcp/compare/` (not committed). Fixed:

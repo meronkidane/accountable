@@ -129,7 +129,8 @@ export function DealForm({
   const onStage = (next: StageKey) => {
     setValue('stage', next, { shouldDirty: true });
     setValue('probability', STAGE[next].probability);
-    if (!STAGE[next].open && STAGE[stage].open) setValue('close_date', today);
+    // STAGE-4: moving to Won or Lost, from any other stage, makes today the close date.
+    if (!STAGE[next].open && next !== stage) setValue('close_date', today);
     if (next !== 'lost') setValue('lost_reason', null);
   };
 

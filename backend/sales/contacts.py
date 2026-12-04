@@ -111,7 +111,9 @@ def create_contact(body: schemas.ContactCreate, conn: Connection = Depends(conne
 
 def _main_contact_deals(conn: Connection, contact_id: int) -> list[dict]:
     rows = conn.execute(
-        select(deals.c.id, deals.c.name).where(deals.c.contact_id == contact_id).order_by(deals.c.name)
+        select(deals.c.id, deals.c.name)
+        .where(deals.c.contact_id == contact_id)
+        .order_by(func.lower(deals.c.name), deals.c.id)
     ).mappings()
     return [{"kind": "deal", **r} for r in rows]
 

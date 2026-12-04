@@ -256,6 +256,10 @@ def update_deal(deal_id: int, body: schemas.DealUpdate, conn: Connection = Depen
     later: dict = {}
     if stage != current["stage"]:
         new_customer = change_stage(conn, current, stage, lost_reason=lost_reason, probability=probability)
+        # STAGE-4: a deal moved to Won or Lost gets today. A form sends its close date back unchanged,
+        # so only a date different from the one the deal had replaces today.
+        if not rules.is_open(stage) and close_date == current["close_date"]:
+            close_date = None
     else:
         if probability is not None and rules.is_open(stage):
             later["probability"] = probability

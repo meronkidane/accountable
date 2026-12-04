@@ -58,3 +58,11 @@ def test_delete_check_and_blocked_delete(client, build):  # ORG-3, DEL-3
     assert client.get(f"/api/organizations/{empty['id']}/delete-check").json() == {
         "can_delete": True, "name": "Empty Co", "activities": 0, "stage_changes": 0, "blockers": [],
     }
+
+
+def test_blockers_sort_without_regard_to_case(client, build):  # spec 3.2
+    org = build.org()
+    for name in ("bravo", "Alpha", "charlie"):
+        build.contact(org["id"], name=name)
+    check = client.get(f"/api/organizations/{org['id']}/delete-check").json()
+    assert [b["name"] for b in check["blockers"]] == ["Alpha", "bravo", "charlie"]

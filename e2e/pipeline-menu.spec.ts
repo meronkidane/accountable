@@ -33,3 +33,18 @@ test('Move up and Move down', async ({ page }) => {
   await page.reload();
   await expect.poll(() => names(page, 'New')).toEqual(before);
 });
+
+test('a refused Move up is announced as refused, never as moved', async ({ page }) => {
+  const before = await names(page, 'New');
+  await page.route('**/api/deals/*/move', (route) =>
+    route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ detail: 'Try again.', blockers: [] }) }),
+  );
+  await page.getByRole('button', { name: `More actions for ${before[1]}`, exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Move up' }).click();
+  const announcer = page.getByTestId('announcer');
+  await expect(announcer).toContainText(`${before[1]} couldn't be moved.`);
+  // The old code announced "moved" just after the refusal, which replaced it. Give that time to happen.
+  await page.waitForTimeout(500);
+  await expect(announcer).toContainText(`${before[1]} couldn't be moved.`);
+  await expect.poll(() => names(page, 'New')).toEqual(before);
+});

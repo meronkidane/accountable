@@ -80,6 +80,18 @@ describe('the deal form (DEAL-3)', () => {
     expect(screen.getByLabelText(/^Close date/)).toHaveValue(TODAY);
   });
 
+  it('moving a won deal to Lost makes today its close date (STAGE-4)', async () => {
+    const { user } = setup({
+      dealId: 5,
+      organization: { id: 1, name: 'Northfield Freight' },
+      contact: { id: 10, name: 'Dana Whitfield' },
+      initial: { name: 'Renewal', stage: 'won', value: 12500, probability: 100, close_date: '2026-11-02' },
+    });
+    expect(screen.getByLabelText(/^Close date/)).toHaveValue('2026-11-02');
+    await chooseStage(user, 'Lost');
+    expect(screen.getByLabelText(/^Close date/)).toHaveValue(TODAY);
+  });
+
   it('an organization with no contacts says so and links to its page', async () => {
     const { user } = setup();
     await chooseOrganization(user, 'Empty Co');

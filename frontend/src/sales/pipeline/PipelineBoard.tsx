@@ -70,14 +70,14 @@ export function Board({ data }: { data: PipelineData }) {
     return findCard(columnsRef.current, Number(id))?.stage ?? null;
   }, []);
 
-  /** Saves a move. The board changes at once; if the server says no, the card goes back. */
+  /** Saves a move. The board changes at once; if the server says no, the card goes back. Says whether it saved. */
   const commitMove = useCallback(
-    async (id: number, to: StageKey, index: number, lostReason?: LostReason) => {
+    async (id: number, to: StageKey, index: number, lostReason?: LostReason): Promise<boolean> => {
       await queryClient.cancelQueries({ queryKey: keys.pipeline() });
       const before = queryClient.getQueryData<PipelineData>(keys.pipeline());
-      if (!before) return;
+      if (!before) return false;
       const found = findCard(columnsOf(before), id);
-      if (!found) return;
+      if (!found) return false;
       let movedColumns = moveCard(columnsOf(before), id, to, index, before.today);
       if (to === 'lost' && lostReason) {
         movedColumns = {
@@ -102,12 +102,14 @@ export function Board({ data }: { data: PipelineData }) {
           toast.success(message);
           announce(message);
         }
+        return true;
       } catch (error) {
         queryClient.setQueryData(keys.pipeline(), before);
         setJustWon(null);
         const message = `${found.card.name} couldn't be moved. ${errorMessage(error)}`;
         toast.error(message);
         announce(message);
+        return false;
       } finally {
         void refreshAfterChange(queryClient);
       }
@@ -281,9 +283,12 @@ export function Board({ data }: { data: PipelineData }) {
   const moveBy = (id: number, stage: StageKey, index: number, delta: number) => {
     const target = index + delta;
     if (target < 0 || target >= columns[stage].length) return;
-    void commitMove(id, stage, target).then(() =>
-      announce(say.moved(findCard(columns, id)!.card.name, stage, target + 1, columns[stage].length)),
-    );
+    const name = findCard(columns, id)!.card.name;
+    const total = columns[stage].length;
+    // Only a saved move is announced: a refused one has already said it couldn't be moved.
+    void commitMove(id, stage, target).then((saved) => {
+      if (saved) announce(say.moved(name, stage, target + 1, total));
+    });
   };
 
   const moveTo = (id: number, name: string, to: StageKey) => {

@@ -86,3 +86,24 @@ def test_edit_form_stage_change_goes_to_the_top(client, build):
     client.patch(f"/api/deals/{deals[1]['id']}", json={"stage": "proposal"})
     column = next(c for c in client.get("/api/pipeline").json()["columns"] if c["stage"] == "proposal")
     assert [c["name"] for c in column["cards"]] == ["Deal 2", "Later", "Deal 1"]
+
+
+def test_won_to_lost_in_the_edit_form_gets_today(client, build, today):  # STAGE-4, through the edit form
+    org, contact, (deal,) = build.setup()
+    build.move(deal["id"], "won")
+    client.patch(f"/api/deals/{deal['id']}", json={"close_date": "2026-11-02"})
+    # The edit form sends every field back, its close date unchanged.
+    r = client.patch(
+        f"/api/deals/{deal['id']}", json={"stage": "lost", "lost_reason": "price", "close_date": "2026-11-02"}
+    )
+    assert r.json()["deal"]["close_date"] == today.isoformat()
+    # Lost back to Won, the same way.
+    client.patch(f"/api/deals/{deal['id']}", json={"close_date": "2026-11-02"})
+    r = client.patch(f"/api/deals/{deal['id']}", json={"stage": "won", "close_date": "2026-11-02"})
+    assert r.json()["deal"]["close_date"] == today.isoformat()
+
+
+def test_a_close_date_chosen_with_the_stage_change_is_kept(client, build):  # STAGE-4: the date can be edited
+    org, contact, (deal,) = build.setup()
+    r = client.patch(f"/api/deals/{deal['id']}", json={"stage": "won", "close_date": "2026-11-25"})
+    assert r.json()["deal"]["close_date"] == "2026-11-25"

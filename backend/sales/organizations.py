@@ -119,10 +119,14 @@ def update_organization(org_id: int, body: schemas.OrganizationUpdate, conn: Con
 
 def _blockers(conn: Connection, org_id: int) -> list[dict]:
     people = conn.execute(
-        select(contacts.c.id, contacts.c.name).where(contacts.c.organization_id == org_id).order_by(contacts.c.name)
+        select(contacts.c.id, contacts.c.name)
+        .where(contacts.c.organization_id == org_id)
+        .order_by(func.lower(contacts.c.name), contacts.c.id)
     ).mappings()
     their_deals = conn.execute(
-        select(deals.c.id, deals.c.name).where(deals.c.organization_id == org_id).order_by(deals.c.name)
+        select(deals.c.id, deals.c.name)
+        .where(deals.c.organization_id == org_id)
+        .order_by(func.lower(deals.c.name), deals.c.id)
     ).mappings()
     return [{"kind": "contact", **p} for p in people] + [{"kind": "deal", **d} for d in their_deals]
 
