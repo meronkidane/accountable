@@ -15,6 +15,11 @@ Commands are npm scripts in a `package.json` at the repo root, with `frontend/` 
 - `npm test` runs all the tests and fails if any test fails, or if unit test coverage is under 80%
 - `npm run check` runs Prettier, ESLint, ruff, ty, gitleaks and `npm test`, and fails if any of them fails. `npm run check:quick` leaves out the end-to-end tests
 - `npm run format` fixes the formatting
+
+Hooks run some of these by themselves:
+
+- A lefthook pre-commit hook, in `lefthook.yml`, formats the staged files with Prettier and ruff format and puts them back in the commit, then runs ESLint, ruff check, ty, the frontend's TypeScript check and gitleaks on what's staged. It leaves out the tests, so a commit stays quick. `npm install` sets it up, through the `prepare` script
+- Claude Code's hooks, in `.claude/settings.json` with their scripts in `.claude/hooks/`: when Claude finishes a turn, it runs `npm run check:quick` and sends any failure back to Claude once to fix, then lets it stop; and it refuses any change Claude tries to make to `.env`, or to `.env.*` other than `.env.example`
 - `npm run seed` resets the database to the sample data, after asking
 - `npm run empty` empties the database, after asking
 

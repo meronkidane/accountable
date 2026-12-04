@@ -169,3 +169,11 @@ Turning the checks on found work across the repo, and all of it is fixed without
 - **Coverage:** frontend unit coverage went from 56% to about 97%, with new tests for the pages, shell, app, charts, board and stage chips. The backend is at about 99%.
 
 `npm run check` passes: 764 backend, 533 frontend, 212 end-to-end and 7 speed tests.
+
+## Hooks
+
+Three hooks now run checks without being asked. `docs/TECH_STACK.md` says what each one does.
+
+- **Pre-commit, with lefthook:** formats the staged files and puts them back in the commit, then runs ESLint, ruff check, ty, the frontend's TypeScript check and gitleaks. It takes about a second. Tested by staging badly formatted JavaScript and Python, which went in reformatted, and then an unused variable, a wrong Python return type, a TypeScript type error and a GitHub token, each of which stopped `git commit`.
+- **Claude Code Stop hook:** runs `npm run check:quick` when Claude finishes a turn and sends any failure back once. Its first real run caught missing Node globals in ESLint for `.claude/hooks/`, now fixed.
+- **Claude Code `.env` guard:** refuses Edit, Write, MultiEdit and NotebookEdit on `.env` and `.env.*` other than `.env.example`, and shell commands that name one.
