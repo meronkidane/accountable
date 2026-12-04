@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useMemo, useRef, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { useMemo, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -14,6 +14,7 @@ import {
   useMeta,
   useOrganizations,
   useSaveDeal,
+  type ContactDetail,
   type ContactRow,
   type Deal,
   type Meta,
@@ -81,30 +82,69 @@ export function DealForm(props: Props) {
   return <LoadedDealForm {...props} meta={meta.data} contacts={contacts.data} organizations={organizations.data} />;
 }
 
-function LoadedDealForm({
-  record,
-  defaultStage,
-  defaultOrganizationId,
-  defaultContactId,
-  onClose,
-  onSaved,
-  meta,
-  contacts,
-  organizations,
-}: Props & { meta: Meta; contacts: ContactRow[]; organizations: OrganizationRow[] }) {
+type LoadedProps = Props & { meta: Meta; contacts: ContactRow[]; organizations: OrganizationRow[] };
+
+type PickerOption = { id: number; name: string; hint: string | null };
+
+function usualProbability(meta: Meta, stage: Stage) {
+  return meta.stages.find((item) => item.key === stage)?.probability;
+}
+
+function startingStage({ record, defaultStage }: Props): Stage {
+  return record?.stage ?? defaultStage ?? "new";
+}
+
+function startingOrganization({ record, defaultOrganizationId, defaultContactId }: Props, contacts: ContactRow[]) {
+  if (record) return record.organization_id;
+  return defaultOrganizationId ?? contacts.find((contact) => contact.id === defaultContactId)?.organization_id ?? null;
+}
+
+function startingProbability(record: Deal | undefined, meta: Meta, stage: Stage) {
+  return String(record?.probability ?? usualProbability(meta, stage) ?? "");
+}
+
+function startingCloseDate(record: Deal | undefined, stage: Stage) {
+  return record?.close_date ?? (isOpen(stage) ? "" : todayIso());
+}
+
+function initialValues(props: LoadedProps): Input {
+  const { record, defaultContactId, meta, contacts } = props;
+  const stage = startingStage(props);
+  return {
+    name: record?.name ?? "",
+    organization_id: startingOrganization(props, contacts),
+    main_contact_id: record ? record.main_contact_id : (defaultContactId ?? null),
+    stage,
+    value: record ? String(record.value) : "",
+    probability: startingProbability(record, meta, stage),
+    close_date: startingCloseDate(record, stage),
+  };
+}
+
+function asOption(contact: ContactRow): PickerOption {
+  return { id: contact.id, name: contact.name, hint: contact.organization_name };
+}
+
+/** The organization's contacts, plus the chosen contact even when it belongs elsewhere. */
+function contactChoices(contacts: ContactRow[], organizationId: number | null, contactId: number | null) {
+  const narrowed =
+    organizationId === null ? contacts : contacts.filter((contact) => contact.organization_id === organizationId);
+  const options = narrowed.map(asOption);
+  const selected = contacts.find((contact) => contact.id === contactId);
+  if (!selected || options.some((option) => option.id === selected.id)) return options;
+  return [...options, asOption(selected)];
+}
+
+function blankPlaceholder(blankAllowed: boolean, prompt: string) {
+  return blankAllowed ? "None" : prompt;
+}
+
+function LoadedDealForm(props: LoadedProps) {
+  const { record, onClose, onSaved, meta, contacts, organizations } = props;
   const save = useSaveDeal(record?.id);
-  const [adding, setAdding] = useState<{ kind: "organization" | "contact"; name: string } | null>(null);
+  const [adding, setAdding] = useState<Adding | null>(null);
 
-  const usualProbability = (stage: Stage) => meta.stages.find((item) => item.key === stage)?.probability;
-
-  const startStage = record?.stage ?? defaultStage ?? "new";
-  const lastStage = useRef<Stage>(startStage);
-  const lastOpenDate = useRef(record?.close_date ?? "");
-  const startOrganization =
-    record?.organization_id ??
-    defaultOrganizationId ??
-    contacts.find((contact) => contact.id === defaultContactId)?.organization_id ??
-    null;
+  const [lastOpenDate, setLastOpenDate] = useState(record?.close_date ?? "");
 
   const {
     register,
@@ -113,60 +153,46 @@ function LoadedDealForm({
     setError,
     getValues,
     setValue,
-    watch,
     clearErrors,
     formState: { errors },
   } = useForm<Input, unknown, Output>({
     resolver: zodResolver(dealSchema(record)),
-    defaultValues: {
-      name: record?.name ?? "",
-      organization_id: record ? record.organization_id : startOrganization,
-      main_contact_id: record ? record.main_contact_id : (defaultContactId ?? null),
-      stage: startStage,
-      value: record ? String(record.value) : "",
-      probability: String(record?.probability ?? usualProbability(startStage) ?? ""),
-      close_date: record?.close_date ?? (isOpen(startStage) ? "" : todayIso()),
-    },
+    defaultValues: initialValues(props),
   });
 
-  const organizationId = watch("organization_id");
-
-  const contactOptions = useMemo(() => {
-    const narrowed =
-      organizationId === null ? contacts : contacts.filter((contact) => contact.organization_id === organizationId);
-    return narrowed.map((contact) => ({ id: contact.id, name: contact.name, hint: contact.organization_name }));
-  }, [contacts, organizationId]);
-
-  const selectedContact = contacts.find((contact) => contact.id === watch("main_contact_id"));
-  const pickerContacts =
-    selectedContact && !contactOptions.some((option) => option.id === selectedContact.id)
-      ? [...contactOptions, { id: selectedContact.id, name: selectedContact.name, hint: selectedContact.organization_name }]
-      : contactOptions;
+  const shownStage = useWatch({ control, name: "stage" });
+  const organizationId = useWatch({ control, name: "organization_id" });
+  const contactId = useWatch({ control, name: "main_contact_id" });
+  const pickerContacts = useMemo(
+    () => contactChoices(contacts, organizationId, contactId),
+    [contacts, organizationId, contactId],
+  );
 
   function changeStage(stage: Stage) {
     const backToStart = record?.stage === stage;
-    const probability = backToStart ? record.probability : usualProbability(stage);
+    const probability = backToStart ? record.probability : usualProbability(meta, stage);
     if (probability !== undefined) setValue("probability", String(probability), { shouldValidate: true });
 
     // The date only changes on the way into or out of Won and Lost. Moving between
     // open stages leaves it alone, along with anything typed into it.
-    const leaving = lastStage.current;
-    lastStage.current = stage;
+    // The form already holds the new stage, but this render still shows the one being left.
+    const leaving = shownStage;
     if (isOpen(leaving) && isOpen(stage)) return;
-    if (isOpen(leaving)) lastOpenDate.current = getValues("close_date");
+    if (isOpen(leaving)) setLastOpenDate(getValues("close_date"));
     const closed = backToStart ? record.close_date : todayIso();
-    setValue("close_date", isOpen(stage) ? lastOpenDate.current : closed);
+    setValue("close_date", isOpen(stage) ? lastOpenDate : closed);
     clearErrors("close_date");
   }
 
-  function chooseContact(contactId: number) {
-    setValue("main_contact_id", contactId);
+  function chooseOrganization(id: number | null) {
+    setValue("organization_id", id);
+    clearErrors("organization_id");
+  }
+
+  function chooseContact(id: number, contactOrganizationId: number | null | undefined) {
+    setValue("main_contact_id", id);
     clearErrors("main_contact_id");
-    const contact = contacts.find((item) => item.id === contactId);
-    if (organizationId === null && contact?.organization_id) {
-      setValue("organization_id", contact.organization_id);
-      clearErrors("organization_id");
-    }
+    if (organizationId === null && contactOrganizationId) chooseOrganization(contactOrganizationId);
   }
 
   async function submit(values: Output) {
@@ -180,8 +206,8 @@ function LoadedDealForm({
     }
   }
 
-  const organizationPlaceholder = record && record.organization_id === null ? "None" : "Choose an organization";
-  const contactPlaceholder = record && record.main_contact_id === null ? "None" : "Choose a main contact";
+  const organizationPlaceholder = blankPlaceholder(record?.organization_id === null, "Choose an organization");
+  const contactPlaceholder = blankPlaceholder(record?.main_contact_id === null, "Choose a main contact");
 
   return (
     <FormDialog
@@ -222,11 +248,11 @@ function LoadedDealForm({
             id="deal-contact"
             label="Main contact"
             noun="contact"
-            value={watch("main_contact_id")}
+            value={contactId}
             options={pickerContacts}
             placeholder={contactPlaceholder}
             invalid={!!errors.main_contact_id}
-            onChange={chooseContact}
+            onChange={(id) => chooseContact(id, contacts.find((contact) => contact.id === id)?.organization_id)}
             onAdd={(name) => setAdding({ kind: "contact", name })}
           />
         </Field>
@@ -271,31 +297,49 @@ function LoadedDealForm({
           />
         </Field>
       </div>
-      {adding?.kind === "organization" && (
-        <OrganizationForm
-          defaultName={adding.name}
+      {adding && (
+        <AddLinkedRecord
+          adding={adding}
+          organizationId={organizationId}
           onClose={() => setAdding(null)}
-          onSaved={(saved) => {
-            setValue("organization_id", saved.id);
-            clearErrors("organization_id");
-          }}
-        />
-      )}
-      {adding?.kind === "contact" && (
-        <ContactForm
-          defaultName={adding.name}
-          defaultOrganizationId={organizationId}
-          onClose={() => setAdding(null)}
-          onSaved={(saved) => {
-            setValue("main_contact_id", saved.id);
-            clearErrors("main_contact_id");
-            if (organizationId === null && saved.organization_id) {
-              setValue("organization_id", saved.organization_id);
-              clearErrors("organization_id");
-            }
-          }}
+          onOrganizationSaved={chooseOrganization}
+          onContactSaved={(saved) => chooseContact(saved.id, saved.organization_id)}
         />
       )}
     </FormDialog>
+  );
+}
+
+type Adding = { kind: "organization" | "contact"; name: string };
+
+function AddLinkedRecord({
+  adding,
+  organizationId,
+  onClose,
+  onOrganizationSaved,
+  onContactSaved,
+}: {
+  adding: Adding;
+  organizationId: number | null;
+  onClose: () => void;
+  onOrganizationSaved: (id: number) => void;
+  onContactSaved: (saved: ContactDetail) => void;
+}) {
+  if (adding.kind === "organization") {
+    return (
+      <OrganizationForm
+        defaultName={adding.name}
+        onClose={onClose}
+        onSaved={(saved) => onOrganizationSaved(saved.id)}
+      />
+    );
+  }
+  return (
+    <ContactForm
+      defaultName={adding.name}
+      defaultOrganizationId={organizationId}
+      onClose={onClose}
+      onSaved={onContactSaved}
+    />
   );
 }

@@ -1,14 +1,17 @@
 {
   "permissions": {
+    "defaultMode": "acceptEdits",
     "allow": [
-      "Bash(npm test)"
+      "Read",
+      "Edit",
+      "Write",
+      "Bash(npm test)",
+      "Bash(npm run check)",
+      "Bash(npm run check:quick)",
+      "Bash(npm run format)"
     ],
-    "deny": [
-      "Read(./.env)"
-    ],
-    "ask": [
-      "Bash(git push *)"
-    ]
+    "deny": ["Read(./.env)"],
+    "ask": ["Bash(git push *)"]
   },
   "enabledPlugins": {
     "frontend-design@anthropic-plugin-directory": true

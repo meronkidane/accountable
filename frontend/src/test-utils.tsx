@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import { vi } from "vitest";
 
 import { queryDefaults } from "./App";
@@ -22,7 +22,7 @@ export const META = {
 
 export type Call = { method: string; path: string; body: unknown };
 
-type Handler = (body: any) => { status?: number; body: unknown };
+type Handler = (body: unknown) => { status?: number; body: unknown };
 
 /** Stands in for the backend. Keys are "METHOD /path". Returns the calls made. */
 export function mockApi(routes: Record<string, unknown | Handler>): Call[] {
@@ -49,11 +49,33 @@ export function mockApi(routes: Record<string, unknown | Handler>): Call[] {
   return calls;
 }
 
-export function renderApp(ui: ReactNode) {
+/** Stands in for every page but the one under test, and says where the app went. */
+function ElsewherePage() {
+  const location = useLocation();
+  return <p data-testid="elsewhere">{location.pathname + location.search}</p>;
+}
+
+type RenderOptions = {
+  /** The route pattern the ui sits at, such as "/deals/:id". Other addresses show ElsewherePage. */
+  path?: string;
+  /** The address to start at. */
+  route?: string;
+};
+
+export function renderApp(ui: ReactNode, { path, route = "/" }: RenderOptions = {}) {
   const client = new QueryClient({ defaultOptions: queryDefaults });
   const view = render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[route]}>
+        {path === undefined ? (
+          ui
+        ) : (
+          <Routes>
+            <Route path={path} element={ui} />
+            <Route path="*" element={<ElsewherePage />} />
+          </Routes>
+        )}
+      </MemoryRouter>
     </QueryClientProvider>,
   );
   return { ...view, client };

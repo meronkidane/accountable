@@ -1,0 +1,13 @@
+# gitleaks' own rules, plus the files a scan of the working folder should skip.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Git-ignored files: .env holds local secrets on purpose, and the rest are installed packages or build and test output."
+paths = [
+  '''(^|/)\.env$''',
+  '''(^|/)node_modules/''',
+  '''^\.venv/''',
+  '''^\.git/''',
+  '''^(test-results|playwright-report|coverage|frontend/coverage|data|\.playwright-mcp|\.pytest_cache|\.ruff_cache)/''',
+]

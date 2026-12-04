@@ -16,8 +16,8 @@ Update `docs/STATUS.md` when you finish a piece of work
 
 ## Testing
 
-Run `npm test` from the project root before calling any work finished, and fix failures until it passes.
+Run `npm run check` from the project root before calling any work finished, and fix failures until it passes. It runs Prettier, ESLint, ruff format, ruff check, ty and gitleaks, then `npm test`, and fails if any of them fails. Fix what it finds, and don't weaken a rule to get past it. If a rule doesn't suit the project, ask first. `npm run check:quick` skips the end-to-end tests for a faster loop while working, and `npm run format` fixes the formatting.
 
-It runs the type check, the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright), ends with a summary, and exits with an error if any of them failed. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
+`npm test` runs the type check, the backend unit tests (pytest), the frontend unit tests (Vitest) and the end-to-end tests (Playwright), fails if unit test coverage is under 80%, ends with a summary, and exits with an error if any of them failed. It takes about two minutes on 10 cores, and uses its own temporary databases. It picks the number of end-to-end workers from the machine's cores and memory. `ACCOUNTABLE_TEST_WORKERS=2 npm test` sets it by hand.
 
 Pytest and Playwright refuse to start on their own, because `npm test` is what sets up those databases.

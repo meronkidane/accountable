@@ -1,4 +1,4 @@
-import { memo } from "react";
+import { memo, type KeyboardEvent, type PointerEvent } from "react";
 import { Link } from "react-router";
 
 import { Chip } from "../../components/Chip";
@@ -43,6 +43,12 @@ function CardContent({ deal, late }: { deal: Deal; late: boolean }) {
   );
 }
 
+/** Picks a card up, by pointer or keyboard. */
+export type GrabHandlers = {
+  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+  onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+};
+
 type CardProps = {
   deal: Deal;
   today: string;
@@ -51,6 +57,7 @@ type CardProps = {
   landed: boolean;
   /** Pixels up or down, while another card is dragged. */
   offset: number;
+  grab: GrabHandlers;
 };
 
 function sameCard(a: CardProps, b: CardProps) {
@@ -61,6 +68,7 @@ function sameCard(a: CardProps, b: CardProps) {
     a.dragging === b.dragging &&
     a.landed === b.landed &&
     a.offset === b.offset &&
+    a.grab === b.grab &&
     a.deal.id === b.deal.id &&
     a.deal.value === b.deal.value &&
     a.deal.name === b.deal.name &&
@@ -72,13 +80,15 @@ function sameCard(a: CardProps, b: CardProps) {
   );
 }
 
-export const DealCard = memo(function DealCard({ deal, today, dragging, landed, offset }: CardProps) {
+export const DealCard = memo(function DealCard({ deal, today, dragging, landed, offset, grab }: CardProps) {
   const late = isLate(deal, today);
   return (
     <Link
       to={`/deals/${deal.id}`}
       draggable={false}
       data-deal-id={deal.id}
+      onPointerDown={grab.onPointerDown}
+      onKeyDown={grab.onKeyDown}
       data-testid="deal-card"
       data-deal={deal.name}
       aria-roledescription="draggable deal"

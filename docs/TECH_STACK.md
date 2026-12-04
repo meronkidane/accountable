@@ -12,7 +12,9 @@ For now it runs locally. Later, Supabase will provide sign-in and the database, 
 Commands are npm scripts in a `package.json` at the repo root, with `frontend/` as an npm workspace, so they work the same on Mac, Linux and Windows:
 
 - `npm run dev` fetches whatever is missing on the first run, then starts the backend and the frontend together and prints the app's address
-- `npm test` runs all the tests and fails if any test fails
+- `npm test` runs all the tests and fails if any test fails, or if unit test coverage is under 80%
+- `npm run check` runs Prettier, ESLint, ruff, ty, gitleaks and `npm test`, and fails if any of them fails. `npm run check:quick` leaves out the end-to-end tests
+- `npm run format` fixes the formatting
 - `npm run seed` resets the database to the sample data, after asking
 - `npm run empty` empties the database, after asking
 

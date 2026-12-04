@@ -80,6 +80,45 @@ function blankToUndefined<V>(value: V | null | undefined | ""): V | undefined {
   return value === null || value === "" ? undefined : (value as V | undefined);
 }
 
+type MessagesProps = {
+  noun: string;
+  rows: unknown[] | undefined;
+  error: unknown;
+  onRetry: () => void;
+  /** Whether a search or filter is hiding rows. */
+  narrowed: boolean;
+  matching: number;
+  onAdd: () => void;
+  onClearSearch: () => void;
+};
+
+/** What the table says in place of rows: loading, failed, empty or nothing matching. */
+function TableMessages({ noun, rows, error, onRetry, narrowed, matching, onAdd, onClearSearch }: MessagesProps) {
+  return (
+    <>
+      <LoadFailed keeping={rows !== undefined} error={error} onRetry={onRetry} />
+
+      {rows !== undefined && rows.length === 0 && !narrowed && (
+        <EmptyState message={`No ${noun}s yet. Add the first one.`}>
+          <button type="button" className="btn btn-primary" onClick={onAdd}>
+            Add {noun}
+          </button>
+        </EmptyState>
+      )}
+
+      {rows !== undefined && matching === 0 && narrowed && (
+        <EmptyState message={`No ${noun}s match.`}>
+          <button type="button" className="btn btn-secondary" onClick={onClearSearch}>
+            Clear search
+          </button>
+        </EmptyState>
+      )}
+
+      {rows === undefined && !error && <div className="h-40" aria-busy="true" />}
+    </>
+  );
+}
+
 export function DataTable<T extends RowData>({
   noun,
   rows,
@@ -98,13 +137,15 @@ export function DataTable<T extends RowData>({
   clearParams = [],
 }: Props<T>) {
   const navigate = useNavigate();
-  const { params, latest, update } = useAddress();
+  // While typing, the box keeps its own text, because the address updates a moment
+  // later and a box fed from it would drop whatever was typed in between. Null means
+  // it shows the address, which it goes back to once the address has settled.
+  const [typedSearch, setTypedSearch] = useState<string | null>(null);
+  const { params, latest, update } = useAddress(() => setTypedSearch(null));
 
   function readSort(address: URLSearchParams) {
     const id = address.get("sort");
-    return id && columns.some((column) => column.id === id)
-      ? { id, desc: address.get("dir") === "desc" }
-      : defaultSort;
+    return id && columns.some((column) => column.id === id) ? { id, desc: address.get("dir") === "desc" } : defaultSort;
   }
 
   function readPage(address: URLSearchParams) {
@@ -115,13 +156,7 @@ export function DataTable<T extends RowData>({
   const sort = readSort(params);
   const page = readPage(params);
 
-  // The box keeps its own text, because the address updates a moment later and a
-  // box fed from it would drop whatever was typed in between. It follows the
-  // address only when something else changed it: Clear search, back or forward.
-  const [searchText, setSearchText] = useState(search);
-  useEffect(() => {
-    if (search === (latest.current.get("q") ?? "")) setSearchText(search);
-  }, [search, latest]);
+  const searchText = typedSearch ?? search;
 
   /** Ascending, then descending. A further click never clears the sort. */
   function toggleSort(id: string) {
@@ -135,7 +170,7 @@ export function DataTable<T extends RowData>({
   }
 
   function setSearch(value: string) {
-    setSearchText(value);
+    setTypedSearch(value);
     update((next) => {
       if (value) next.set("q", value);
       else next.delete("q");
@@ -234,25 +269,16 @@ export function DataTable<T extends RowData>({
       </div>
 
       <div className="panel p-2">
-        <LoadFailed keeping={rows !== undefined} error={error} onRetry={onRetry} />
-
-        {rows !== undefined && rows.length === 0 && !search && !filtered && (
-          <EmptyState message={`No ${noun}s yet. Add the first one.`}>
-            <button type="button" className="btn btn-primary" onClick={onAdd}>
-              Add {noun}
-            </button>
-          </EmptyState>
-        )}
-
-        {rows !== undefined && matching === 0 && (search !== "" || filtered) && (
-          <EmptyState message={`No ${noun}s match.`}>
-            <button type="button" className="btn btn-secondary" onClick={clearSearch}>
-              Clear search
-            </button>
-          </EmptyState>
-        )}
-
-        {rows === undefined && !error && <div className="h-40" aria-busy="true" />}
+        <TableMessages
+          noun={noun}
+          rows={rows}
+          error={error}
+          onRetry={onRetry}
+          narrowed={search !== "" || filtered}
+          matching={matching}
+          onAdd={onAdd}
+          onClearSearch={clearSearch}
+        />
 
         {matching > 0 && (
           <table className="w-full table-fixed border-separate border-spacing-0">

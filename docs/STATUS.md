@@ -154,3 +154,18 @@ Accountable has only been run on a Mac. It's built to work the same on Windows a
 `npm test` runs the type check and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases, so it never touches your data.
 
 The end-to-end tests run side by side, using a number of workers chosen from your computer's cores and memory, so a smaller computer runs fewer at once and takes longer. To set the number yourself, for example while the computer is busy, run `ACCOUNTABLE_TEST_WORKERS=2 npm test`. The speed tests always run last and alone, so their timings are fair.
+
+## Code checks
+
+`npm run check` runs Prettier, ESLint, ruff format, ruff check, ty and gitleaks side by side, then `npm test`, and fails if any of them fails. `npm run check:quick` is the same without the end-to-end and speed tests, and `npm run format` fixes the formatting. gitleaks has to be installed separately, for example with `brew install gitleaks`. `npm test` now also fails if either suite of unit tests has less than 80% coverage.
+
+Turning the checks on found work across the repo, and all of it is fixed without disabling a rule:
+
+- **Formatting:** Prettier and ruff format reformatted the frontend, e2e, scripts and backend.
+- **Complexity over 15:** the contact, deal and organization forms, `api()`, the data table and the board's keyboard moves were split into smaller functions and components.
+- **React Hooks:** the board no longer writes refs during render, the forms use `useWatch`, and the data table's search box no longer sets state in an effect. `useAddress` now says when the address has settled, and the box goes back to showing the address then.
+- **Accessibility:** the board's pick-up handlers moved from a plain div onto the card links, and the record picker's button names the list it controls.
+- **Backend types:** a typed `inserted_id` helper, `scalar_one()` for counts, routes that build their reply models, and `Annotated` dependencies for FastAPI.
+- **Coverage:** frontend unit coverage went from 56% to about 97%, with new tests for the pages, shell, app, charts, board and stage chips. The backend is at about 99%.
+
+`npm run check` passes: 764 backend, 533 frontend, 212 end-to-end and 7 speed tests.

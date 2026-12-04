@@ -4,27 +4,25 @@ import { stack } from "./helpers";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
+type WatchState = { allowed: RegExp[]; problems: string[] };
+
 type Fixtures = {
   /** Names a console error this test expects. Anything else fails it. */
   expectConsoleError: (pattern: RegExp) => void;
-  appChecks: void;
+  /** Runs for every test, failing it on console errors and outside requests. */
+  appChecks: WatchState;
 };
 
-type WatchState = { allowed: RegExp[]; problems: string[] };
-
-export const test = base.extend<Fixtures & { watchState: WatchState }>({
+export const test = base.extend<Fixtures>({
   baseURL: `http://127.0.0.1:${stack.webPort}`,
 
-  watchState: async ({}, use) => {
-    await use({ allowed: [], problems: [] });
-  },
-
-  expectConsoleError: async ({ watchState }, use) => {
-    await use((pattern) => watchState.allowed.push(pattern));
+  expectConsoleError: async ({ appChecks }, use) => {
+    await use((pattern) => appChecks.allowed.push(pattern));
   },
 
   appChecks: [
-    async ({ page, watchState }, use) => {
+    async ({ page }, use) => {
+      const watchState: WatchState = { allowed: [], problems: [] };
       const isAllowed = (text: string) => watchState.allowed.some((pattern) => pattern.test(text));
 
       page.on("console", (message) => {
@@ -42,7 +40,7 @@ export const test = base.extend<Fixtures & { watchState: WatchState }>({
         if (!LOCAL_HOSTS.has(url.hostname)) watchState.problems.push(`Left the computer: ${request.url()}`);
       });
 
-      await use();
+      await use(watchState);
 
       expect(watchState.problems, "Console errors or outside requests").toEqual([]);
     },

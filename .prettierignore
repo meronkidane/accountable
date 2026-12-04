@@ -1,0 +1,13 @@
+course/
+community_contributions/
+docs/
+README.md
+AGENTS.md
+uv.lock
+package-lock.json
+coverage/
+.venv/
+.playwright-mcp/
+test-results/
+data/
+assets/
