@@ -288,7 +288,7 @@ package.json, package-lock.json   root scripts, npm workspace for frontend/
 pyproject.toml, uv.lock           backend/accountable/ as an installable package
 playwright.config.ts
 eslint.config.js, .prettierrc.json, .prettierignore, .gitleaks.toml   the static checks' settings
-.github/workflows/ci.yml          gitleaks, then npm run check, on every push
+.github/workflows/ci.yml          gitleaks, then npm run check:quick, on every push
 shared/                           expected-revenue-cases.json and website-cases.json, read by both unit test suites
 scripts/
   setup.mjs                       shared setup, used by the scripts below that start things, Node built-ins only

@@ -209,9 +209,11 @@ Three hooks now run checks without being asked. `docs/TECH_STACK.md` says what e
 
 ## CI
 
-`.github/workflows/ci.yml` runs one job, `check`, on every push to any branch. It installs gitleaks 8.30.1, checking its checksum, and scans the whole history and the files before anything else, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, with `astral-sh/setup-uv@v10.4.2`, and runs `npm run check` with the Google Chrome already on the runner. If that fails, it uploads the Playwright report. It uses no secrets.
+`.github/workflows/ci.yml` runs one job, `check`, on every push to any branch. It installs gitleaks 8.30.1, checking its checksum, and scans the whole history and the files before anything else, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, with `astral-sh/setup-uv@v10.4.2`, and runs `npm run check:quick`. It uses no secrets.
 
-`npm test` keeps Playwright's output in a temporary folder that it deletes, so when `CI` is set it now also writes an HTML report for each Playwright run to `playwright-report/main` and `playwright-report/speed`. Prettier and ESLint skip that folder.
+CI now leaves out the end-to-end and speed tests: it runs `npm run check:quick` rather than `npm run check`, and the step that uploaded the Playwright report when the run failed is gone, since only those tests wrote it. `npm run check` on your own machine still runs them before work is called finished.
+
+`npm test` keeps Playwright's output in a temporary folder that it deletes, so when `CI` is set it also writes an HTML report for each Playwright run to `playwright-report/main` and `playwright-report/speed`. Prettier and ESLint skip that folder. CI no longer runs Playwright, so this only matters when `CI` is set by hand with `npm run check`.
 
 ## Subagents
 
