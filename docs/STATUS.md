@@ -2,6 +2,8 @@ The MVP is built and its automated tests pass. `docs/spec.md` describes the prod
 
 The docs were then reorganized for future changes: `docs/spec.md` now describes the whole product and is the authority, and each change gets its own `docs/changes/<branch name>/` folder with its `intent.md` and `plan.md`.
 
+The spec was then split by product area: `docs/spec.md` is a short summary with the decisions, the terms and an index, and the detail lives in one file per area in `docs/specs/`. Nothing it says changed, only where it lives. `AGENTS.md`, `docs/REVIEW.md` and the reviewer and ui-check subagents now point at the area files.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.

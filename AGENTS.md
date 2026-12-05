@@ -4,13 +4,14 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-- `docs/spec.md`: read this first. It describes the whole product as it stands today, and it's the authority on how Accountable behaves.
+- `docs/spec.md`: read this first. It summarizes the whole product as it stands today, with the decisions, the terms and an index of the area files. Together with the area files it's the authority on how Accountable behaves.
+- `docs/specs/<area>.md`: the detail for one area each, such as `docs/specs/deals.md`. After `docs/spec.md`, read only the area files the current change touches, as the index names them.
 - `docs/TECH_STACK.md`: the stack
 - `docs/STATUS.md`: what's done so far
 - `docs/STANDARDS.md`: coding standards to follow when writing code and tests
 - `docs/changes/<branch name>/`: one folder per change, named after its git branch, holding that change's `intent.md` (what the change is for) and `plan.md` (how it gets built)
 
-Only read the folder for the current change, the one named after the branch you're on. The other folders are a record of past changes, and what they did is already in `docs/spec.md`. When a change alters how the product behaves or how it's built, update `docs/spec.md` to match before calling it finished. Every review so far has found the spec short of the code, so for each list or table in the spec that the change touches, check that it names every place the code now does the thing, and keep numbered requirements in number order.
+Only read the folder for the current change, the one named after the branch you're on. The other folders are a record of past changes, and what they did is already in the spec. When a change alters how the product behaves or how it's built, update every spec file it affects in the same change, before calling it finished: the area files in `docs/specs/`, adding one if the change brings a new area, and `docs/spec.md` too if the summary, the decisions, the terms or the index change. Every review so far has found the spec short of the code, so for each list or table in the spec files that the change touches, check that it names every place the code now does the thing, and keep numbered requirements in number order.
 
 Update `docs/STATUS.md` when you finish a piece of work
 

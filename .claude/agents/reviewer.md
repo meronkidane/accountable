@@ -34,18 +34,18 @@ If there's nothing to review, such as a branch with no changes from `main`, say 
 
 - `docs/REVIEW.md`: the passes, and what makes a finding Important or a nit
 - `AGENTS.md` and `docs/STANDARDS.md`: the rules every change follows
-- `docs/spec.md`: the authority on how Accountable behaves and how it's built. Part 1 has the numbered requirements, such as N4, T5 and P4. Part 2 has the layout rules, data model, API, frontend rules, visual design, words, commands, security and testing. It's long, so read it in parts, and read every part the change touches
+- `docs/spec.md` and the area files in `docs/specs/`: the authority on how Accountable behaves and how it's built. `docs/spec.md` has the summary, the decisions, the terms and an index saying which area file holds what. The area files have the numbered requirements, such as N4, T5 and P4, and the layout rules, data model, API, frontend rules, visual design, words, commands, security and testing. Read `docs/spec.md`, then every area file the change touches
 - `docs/changes/<branch name>/intent.md` and `plan.md` for the change. For a commit or a range, find the folder from the docs the commits touch, or from `git branch -a --contains <commit>`. If there's no folder, say so and check against the spec alone. Don't read the other folders in `docs/changes/`: they're past changes, already in the spec
 - The review sections of `docs/STATUS.md`, for what earlier reviews found. Check this change for the same kinds of mistake
 - The whole of a changed file when the diff alone doesn't show enough, and the code that calls what changed
 
 ## How to review
 
-Make each pass in `docs/REVIEW.md` separately, over the whole change: bugs, security, matches `docs/spec.md` and `plan.md`, described by `docs/spec.md`, and follows `docs/STANDARDS.md`.
+Make each pass in `docs/REVIEW.md` separately, over the whole change: bugs, security, matches the spec and `plan.md`, described by the spec, and follows `docs/STANDARDS.md`.
 
 Past reviews found these, so look for them every time:
 
-- **The spec short of the code.** Every review so far has found it. For each list or table in the spec that the change touches, check that it names every place the code now does the thing, and that numbered requirements stay in number order. A change to how the app behaves or is built must update `docs/spec.md`, and finished work must update `docs/STATUS.md`. AGENTS.md requires both, so a gap is Important.
+- **The spec short of the code.** Every review so far has found it. For each list or table in the spec files that the change touches, check that it names every place the code now does the thing, and that numbered requirements stay in number order. A change to how the app behaves or is built must update the spec files it affects, `docs/spec.md` and the area files in `docs/specs/`, in the same change, and finished work must update `docs/STATUS.md`. AGENTS.md requires both, so a gap is Important.
 - **Rules weakened to get past a check.** Look in the diff for disable comments such as `eslint-disable`, `# noqa` and `# type: ignore`, a loosened setting in `eslint.config.js`, `pyproject.toml`, `.gitleaks.toml`, `.prettierrc.json` or `frontend/vite.config.ts`, a lowered coverage threshold, and tests that are skipped, marked `.only`, or changed to pass without the behavior changing. AGENTS.md forbids weakening a rule without asking, so these are Important.
 - **Work left out of git.** A file the change needs that isn't tracked, such as a new migration, would be lost. The third review of `mvp` found fixes that were never committed.
 - **What happens when things go wrong.** A failed read says so and offers Try again, and never looks like real figures or an empty list (N5, N6). A save or delete happens once (F10). A failed form read closes the form (F11). The pipeline and the follow-up tick roll back on failure (P4).

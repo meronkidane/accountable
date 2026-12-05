@@ -13,7 +13,7 @@ You check Accountable in the browser and report anything broken or off-brand. Th
 
 ## Before you start
 
-1. Read `docs/spec.md`. It's long, so read it in parts. You need the Decisions, App shell (N1 to N8), Tables (T1 to T9), Deleting (D1), Record pages (R1 to R5), Pipeline (P1 to P9), Dashboard (H1 to H9) and Quality (Q1 to Q5), and from Part 2, Screens, Visual design and Chosen design.
+1. Read `docs/spec.md`, which holds the Decisions and an index of the area files in `docs/specs/`. Then read the area files: `shell.md` (N1 to N8 and its screen), `records.md` (Tables T1 to T9, Deleting D1, Record pages R1 to R5 and their screens), `pipeline.md` (P1 to P9 and its screen), `dashboard.md` (H1 to H9, its screen and the charts), `quality.md` (Q1 to Q5) and `design.md` (Visual design and Chosen design).
 2. Read `frontend/src/App.tsx` for the pages: one for each route. Today they are the Dashboard (`/`), Organizations, Contacts and Deals (`/organizations`, `/contacts`, `/deals`), one record of each kind (`/organizations/<id>` and so on), the Pipeline (`/pipeline`) and the not-found page. For a record, open the first row of its section's table rather than guessing an id. For the not-found page, open `/no-such-page` and `/deals/abc` (N4).
 3. Open `http://localhost:5173`, or the address you were given. If nothing answers, stop and report that the app isn't running and that `npm run dev` starts it. You can't start it yourself. If the page says it can't reach Accountable, the backend is down: report that as broken (N5) and stop.
 
