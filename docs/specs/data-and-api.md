@@ -4,7 +4,24 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 
 ## Data model
 
-Every table also has `id` and `created_at`, and all but `stage_changes` have `updated_at`.
+The data lives in Postgres on Supabase, and the tests and local copies use SQLite, through the same tables and queries. Every table but `users` also has `id` and `created_at`, and all but `stage_changes` and `users` have `updated_at`. Organizations, contacts, deals and activities also have:
+
+| Column | Type | Notes |
+|---|---|---|
+| created_by | foreign key to `users` | who added it, blank for sample data |
+| updated_by | foreign key to `users` | who last changed it, blank for sample data |
+
+**users**
+
+One row for each person who has used Accountable, kept up to date from their sign-in. It's how a record shows a name.
+
+| Column | Type | Notes |
+|---|---|---|
+| id | text | the person's Supabase id, the primary key |
+| email | text | required |
+| display_name | text | optional, from Supabase |
+
+Nobody is ever deleted from this table, so a record keeps the name of whoever added it.
 
 **organizations**
 
@@ -62,17 +79,20 @@ Stage changes get their own table because they aren't activities: they have no t
 Notes for the build:
 
 - **Links:** required links are enforced by the API, not the database, because deletes have to be able to blank them. The database columns allow blank.
-- **New database:** a first start builds the database under a temporary name and renames it once the migrations and sample data are done, so an interrupted first start can't leave an empty database behind.
-- **Ids:** never used twice, so an old address can't open a different record. SQLite would otherwise give the newest record's id to the next one after a delete. Every table gets `TABLE_OPTIONS` from `db.py`.
-- **Foreign keys:** SQLite turns these off by default. Turn them on for each connection with `connection.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY, True)` in a SQLAlchemy connect event. This keeps to the "no raw SQL" rule, and it has been checked on Python 3.12.
-- **Migrations:** these run with foreign keys off, all in one transaction. SQLite makes most table changes by rebuilding the table, and dropping the old table with foreign keys on would run its delete rules, blanking links and deleting activities.
-- **Indexes:** on every foreign key, `deals (stage, position)`, `activities (occurred_at)`, `activities (follow_up_date)` and `stage_changes (changed_at)`.
+- **Two databases:** SQLite-specific and Postgres-specific code stays in `db.py`. Every query is written once, with SQLAlchemy Core, and behaves the same on both. The tests run only on SQLite, so anything that could differ is kept out of the queries: search compares lowercased name and text, and a timeline's merge and sort are the same SQL on both.
+- **Whole numbers:** ids, values and positions are 64-bit in both databases. Postgres's ordinary integer stops at about 2.1 billion, below the largest deal value and id the API accepts.
+- **New database:** a first start builds and fills the database so that an interrupted first start can't leave an empty database behind, as [Backend rules](running.md#backend-rules) describes for each database.
+- **Ids:** never used twice, so an old address can't open a different record. SQLite would otherwise give the newest record's id to the next one after a delete. Every table gets `TABLE_OPTIONS` from `db.py`. Postgres never reuses an id.
+- **Foreign keys:** Postgres always enforces them. SQLite turns these off by default. Turn them on for each connection with `connection.setconfig(sqlite3.SQLITE_DBCONFIG_ENABLE_FKEY, True)` in a SQLAlchemy connect event. This keeps to the "no raw SQL" rule, and it has been checked on Python 3.12.
+- **Migrations:** these run all in one transaction on both databases. On SQLite they run with foreign keys off, because SQLite makes most table changes by rebuilding the table, and dropping the old table with foreign keys on would run its delete rules, blanking links and deleting activities. Every migration runs on both databases, and turns row level security on for any table it adds, as [Security](quality.md#security) says.
+- **Times:** `created_at`, `updated_at`, `occurred_at` and `changed_at` are stored in UTC with no time zone attached, the same on both databases.
+- **Indexes:** on every foreign key, `created_by` and `updated_by` included, `deals (stage, position)`, `activities (occurred_at)`, `activities (follow_up_date)` and `stage_changes (changed_at)`.
 - **Dates:** close dates and follow-up dates are plain dates. In the frontend, always read them with date-fns `parseISO`. `new Date("2026-10-31")` reads as UTC and shows the day before in US time zones.
 - **Probabilities:** the six usual probabilities live in one place in the backend. The frontend reads them from `GET /api/meta`.
 
 ## API
 
-All routes are under `/api` and use JSON. Validation errors return 422 with a message per field, and a missing record returns 404. An id that couldn't be a record, such as one too large for SQLite, is a validation error, and so is text with no valid encoding.
+All routes are under `/api` and use JSON. Every route needs a valid sign-in, sent as `Authorization: Bearer` and the token, and returns 401 without one, before anything else is checked. Validation errors return 422 with a message per field, and a missing record returns 404. An id that couldn't be a record, such as one too large for SQLite, is a validation error, and so is text with no valid encoding.
 
 | Method and path | Purpose |
 |---|---|
@@ -91,5 +111,8 @@ All routes are under `/api` and use JSON. Validation errors return 422 with a me
 | `PATCH /activities/{id}` | Edit, including marking a follow-up done |
 | `DELETE /activities/{id}` | Delete |
 | `GET /dashboard` | Everything on the dashboard, in one reply |
+| `GET /search?q` | Up to 5 organizations, 5 contacts and 5 deals whose names contain `q`, ignoring case, each group sorted by name. `q` is 1 to 100 characters. |
+
+Each organization, contact, deal and activity in a reply carries `created_by_name` and `updated_by_name`, the name to show for each, or null for sample data, so the frontend never looks people up. When FastAPI serves the built frontend, any address outside `/api` that isn't a built file gets the app's page, so the frontend's own addresses work after a refresh. These need no sign-in, because the sign-in screen is part of them.
 
 The list routes return every row, and the table does its searching, sorting and paging in the browser. At these limits that's small and quick, and it makes typing in the search box feel instant.

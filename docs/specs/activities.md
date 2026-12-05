@@ -7,7 +7,7 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 - **A1.** Every contact page and deal page has a Log activity button. An activity relates to one contact or one deal, never both.
 - **A2.** Activities can be edited and deleted from any timeline they appear on.
 - **A3.** A follow-up can be ticked done on a timeline or on the dashboard, and unticked on a timeline. Once done, it leaves the dashboard but stays on its timeline, marked done.
-- **A4.** Timelines show the newest first. Each entry shows its type, when it happened, its description, any follow-up, and a link to the contact or deal it belongs to.
+- **A4.** Timelines show the newest first. Each entry shows its type, when it happened, its description, any follow-up, and a link to the contact or deal it belongs to. An activity also shows who added it, following [U9](people.md#requirements).
 - **A5.** Timelines show 50 entries at first, with a Show more button that reaches the end, however long the timeline is. If it fails, what's showing stays.
 
 | Timeline on | Shows |
@@ -18,4 +18,4 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 
 ## Timelines in the API
 
-A timeline merges activities and stage changes in the backend, removes duplicates and sorts them newest first. Each entry says what it is, so the frontend can show the right controls: stage-change entries have no Edit or Delete.
+A timeline merges activities and stage changes in the backend, removes duplicates and sorts them newest first. Each entry says what it is, so the frontend can show the right controls: stage-change entries have no Edit or Delete. An activity entry carries the name of who added it, or none for sample data.

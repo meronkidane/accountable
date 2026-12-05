@@ -26,9 +26,9 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 1. Add the `stage_changes` row.
 2. Set the probability to the new stage's usual one, unless this request gave one.
 3. On Won or Lost, set the close date to today, unless this request gave one.
-4. On Won, set the main contact's status to customer, if there is a main contact.
+4. On Won, set the main contact's status to customer, if there is a main contact, and record the signed-in person as the one who last changed the contact if that changed its status.
 5. Put the deal at the top of the new column, unless this request gave a place.
 
-The function takes today's date as an argument, so tests can fix it.
+The function takes today's date and the signed-in person as arguments, so tests can fix both. The deal records that person as the one who last changed it, following [U7](people.md#requirements).
 
-Adding a deal at Won uses step 4 and writes no `stage_changes` row. Moving a card renumbers the target column in the same transaction. With a few hundred rows at most, this is simple and quick enough, and no fractional position scheme is needed.
+Adding a deal at Won uses step 4 and writes no `stage_changes` row. Moving a card renumbers the target column in the same transaction. With a few hundred rows at most, this is simple and quick enough, and no fractional position scheme is needed. Several people can move cards at once, and more than one backend can share the database (Render, and `npm run dev` on someone's computer), so the renumbering locks the column's rows in the database while it works rather than relying on a lock inside one backend.
