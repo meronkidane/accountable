@@ -752,7 +752,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - An emptied database stays empty after a restart
 - Migrations build the same tables as `tables.py`
 
-**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort.
+**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort. Vitest also runs the tests of the scripts in `scripts/` and of the reviewer subagent's hook in `.claude/hooks/`.
 
 **End to end (Playwright Test)**, with the installed Chrome:
 

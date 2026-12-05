@@ -212,3 +212,20 @@ Three hooks now run checks without being asked. `docs/TECH_STACK.md` says what e
 `.github/workflows/ci.yml` runs one job, `check`, on every push to any branch. It installs gitleaks 8.30.1, checking its checksum, and scans the whole history and the files before anything else, so a leaked secret fails the run straight away. Then it installs Node 26 and the latest uv, with `astral-sh/setup-uv@v10.4.2`, and runs `npm run check` with the Google Chrome already on the runner. If that fails, it uploads the Playwright report. It uses no secrets.
 
 `npm test` keeps Playwright's output in a temporary folder that it deletes, so when `CI` is set it now also writes an HTML report for each Playwright run to `playwright-report/main` and `playwright-report/speed`. Prettier and ESLint skip that folder.
+
+## Subagents
+
+Two project subagents in `.claude/agents/`, both on Sonnet, so a different model from the Opus session checks the work. If the session runs Sonnet, switch the reviewer to Haiku. Claude Code loads new subagents when a session starts.
+
+- **reviewer:** reviews a branch, a commit or a range against `docs/REVIEW.md`, including work not yet committed or tracked. It reads the change's `intent.md` and `plan.md`, the spec, the standards and the past reviews in this file, and looks every time for what those reviews found. It reports Important findings, at most five nits, what each pass covered, and a verdict. It has Read, Grep, Glob and Bash.
+- **The reviewer's hook,** `.claude/hooks/reviewer-read-only.mjs`, lets its shell run only commands that read: git's reading commands such as `diff`, `log`, `show`, `status` and `grep`, `git branch` only to list, and `grep`, `rg`, `cat`, `head`, `find` and the like, joined by pipes, `&&`, `||` or `;`, with output going nowhere but `/dev/null`. It refuses `$( )`, backticks, subshells and everything else, saying why and what's allowed, and `onFailure: block` refuses the command if the hook itself fails. Hooks in an agent file only run once the folder is trusted. Tested with 74 cases in `.claude/hooks/reviewer-read-only.test.mjs`, three of which run the script the way Claude Code does, and by running the configured command through the shell: `git diff --merge-base main` went ahead, and `git commit` and `npm test` were refused with exit code 2.
+- **ui-check:** checks the running app with the Playwright MCP server against the brand skill and `docs/spec.md`, following the spec where it departs from the brand on purpose. Unless told otherwise, it checks:
+  - every page in `frontend/src/App.tsx` at 1440 by 900 in light and dark mode
+  - the Dashboard and the Pipeline at 1280 by 720 in light mode
+  - once each: the dialogs, keyboard focus, a chart tooltip, search and sort through the address, and that the device's dark mode setting is ignored
+
+  It compares the Dashboard and the Pipeline with the chosen mockup and the dark-mode screenshots. It reports what's broken, what's off-brand, at most five nits, what it couldn't check and what looked right.
+- **ui-check's screenshots** go in `.playwright-mcp/` as `<page>-<mode>-<width>.png`. Playwright resolves a bare filename against the project folder, where `git add .` would commit it, so every filename starts with `.playwright-mcp/`.
+- **ui-check's limits:** its tools are Read, Grep, Glob and the Playwright tools that look, with none that type, drag, upload or run code. Its instructions keep it from saving, deleting, ticking follow-ups, moving cards, pressing Enter or Space, sending requests or writing storage from page scripts, and opening anything but the local app. It has no hook, so those rules rest on its instructions and its tool list.
+
+Still to do: try each one, as Week 1 Day 5 asks. Run ui-check on the Dashboard and the Pipeline with the app running, and the reviewer on the commit "Deploy: harness improved".

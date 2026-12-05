@@ -45,7 +45,7 @@ export default defineConfig({
   },
   test: {
     environment: "jsdom",
-    include: ["src/**/*.test.{ts,tsx}", "../scripts/*.test.mjs"],
+    include: ["src/**/*.test.{ts,tsx}", "../scripts/*.test.mjs", "../.claude/hooks/*.test.mjs"],
     setupFiles: ["src/test-setup.ts"],
     restoreMocks: true,
     // A leftover .only would skip the rest of its file and still pass.
