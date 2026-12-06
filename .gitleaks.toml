@@ -9,5 +9,5 @@ paths = [
   '''(^|/)node_modules/''',
   '''^\.venv/''',
   '''^\.git/''',
-  '''^(test-results|playwright-report|coverage|frontend/coverage|data|\.playwright-mcp|\.pytest_cache|\.ruff_cache)/''',
+  '''^(test-results|playwright-report|coverage|frontend/coverage|frontend/dist|data|\.playwright-mcp|\.pytest_cache|\.ruff_cache)/''',
 ]
