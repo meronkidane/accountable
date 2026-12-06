@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { card, column, fillToLimits } from "./helpers";
+import { AUTH_STORAGE_KEY, card, column, fillToLimits, moveSaved } from "./helpers";
 
 test.beforeAll(fillToLimits);
 
@@ -15,19 +15,42 @@ function median(readings: number[]) {
   return [...readings].sort((a, b) => a - b)[Math.floor(readings.length / 2)];
 }
 
+/**
+ * Times reading an API address from inside the signed-in page, as the app does, with the
+ * token the page holds. Returns each reading in milliseconds.
+ */
+function timeApiReads(page: Page, address: string, count = 5) {
+  return page.evaluate(
+    async ([address, count, storageKey]) => {
+      const token = JSON.parse(localStorage.getItem(storageKey) ?? "{}").access_token;
+      const times: number[] = [];
+      for (let reading = 0; reading < count; reading += 1) {
+        const start = performance.now();
+        const reply = await fetch(address, { headers: { Authorization: `Bearer ${token}` } });
+        if (!reply.ok) throw new Error(`${address} answered ${reply.status}`);
+        await reply.json();
+        times.push(performance.now() - start);
+      }
+      return times;
+    },
+    [address, count, AUTH_STORAGE_KEY] as const,
+  );
+}
+
 test("the dashboard's data arrives in under 200ms", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByTestId("revenue-this-month")).toBeVisible();
-  const readings = await page.evaluate(async () => {
-    const times: number[] = [];
-    for (let reading = 0; reading < 5; reading += 1) {
-      const start = performance.now();
-      await (await fetch("/api/dashboard")).json();
-      times.push(performance.now() - start);
-    }
-    return times;
-  });
+  const readings = await timeApiReads(page, "/api/dashboard");
   console.log(`Dashboard data: ${median(readings).toFixed(1)}ms`);
+  expect(median(readings)).toBeLessThan(200);
+});
+
+test("the top bar's search replies in under 200ms", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("combobox", { name: "Search" })).toBeVisible();
+  // A letter in every name, so each group is full and every name is read.
+  const readings = await timeApiReads(page, "/api/search?q=o");
+  console.log(`Top bar search: ${median(readings).toFixed(1)}ms`);
   expect(median(readings)).toBeLessThan(200);
 });
 
@@ -106,6 +129,7 @@ test(`dragging a card, including into a long Won column, has no task over ${DRAG
     const start = (await card(page, name).boundingBox())!;
     const won = (await column(page, "won").boundingBox())!;
 
+    const saved = moveSaved(page);
     await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
     await page.mouse.down();
     await page.mouse.move(start.x + 110, start.y + 80, { steps: 4 });
@@ -115,7 +139,7 @@ test(`dragging a card, including into a long Won column, has no task over ${DRAG
 
     // The card has to really move, or a drag that never started would measure as fast.
     await expect(column(page, "won").locator("[data-deal]")).toHaveCount(before + 1);
-    await page.waitForLoadState("networkidle");
+    await saved;
 
     const tasks = await page.evaluate(() => (window as unknown as { tasks: number[] }).tasks.splice(0));
     worst.push(Math.max(0, ...tasks));

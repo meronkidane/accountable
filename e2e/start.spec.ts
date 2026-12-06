@@ -116,8 +116,10 @@ test.describe("a copy of the app of its own", () => {
       http_proxy: deadPort,
       https_proxy: deadPort,
       all_proxy: deadPort,
-      NO_PROXY: "",
-      no_proxy: "",
+      // The stand-in for Supabase Auth plays Supabase, the one place the app is meant to reach,
+      // so only this computer's own addresses skip the dead proxy.
+      NO_PROXY: "127.0.0.1,localhost",
+      no_proxy: "127.0.0.1,localhost",
       npm_config_proxy: deadPort,
       npm_config_https_proxy: deadPort,
     });

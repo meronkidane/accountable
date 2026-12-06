@@ -13,6 +13,7 @@ from accountable.crm.tables import activities, contacts, deals
 
 DASHBOARD_LIMIT_MS = 200
 LIST_LIMIT_MS = 400
+SEARCH_LIMIT_MS = 200
 
 
 @pytest.fixture(scope="module")
@@ -67,3 +68,11 @@ def test_a_timeline_on_a_busy_organization_is_quick(full):
     elapsed = median_ms(full, f"/api/organizations/{organization}/timeline")
     print(f"timeline: {elapsed:.1f}ms")
     assert elapsed < LIST_LIMIT_MS
+
+
+@pytest.mark.parametrize("text", ["o", "contact 07", "no such name"])
+def test_search_is_quick(full, text):
+    """A letter in every name, a few matches and none at all, since each reads every name."""
+    elapsed = median_ms(full, f"/api/search?q={text}")
+    print(f"search {text!r}: {elapsed:.1f}ms")
+    assert elapsed < SEARCH_LIMIT_MS

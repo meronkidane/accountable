@@ -1,11 +1,12 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { META, mockApi, renderApp, user } from "../../test-utils";
+import { CHANGED_RECORD, META, SAMPLE_RECORD, mockApi, renderApp, user } from "../../test-utils";
 import type { ContactDetail } from "../queries";
 import { Contact } from "./Contact";
 
 const SAM: ContactDetail = {
+  ...CHANGED_RECORD,
   id: 11,
   name: "Sam Carter",
   email: "sam@harborpine.com",
@@ -19,6 +20,7 @@ const SAM: ContactDetail = {
 
 const LONER: ContactDetail = {
   ...SAM,
+  ...SAMPLE_RECORD,
   name: "Ada Lin",
   email: null,
   phone: null,
@@ -118,5 +120,25 @@ describe("a contact's page", () => {
     fail = false;
     await user().click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Sam Carter" })).toBeTruthy();
+  });
+});
+
+describe("who added and changed it", () => {
+  it("shows who added it and who last changed it", async () => {
+    show(SAM);
+    await screen.findByRole("heading", { level: 1, name: "Sam Carter" });
+    const details = within(screen.getByRole("region", { name: "Details" }));
+    expect(details.getByText("Added")).toBeTruthy();
+    expect(details.getByText("Dana Reyes, Oct 31, 2026")).toBeTruthy();
+    expect(details.getByText("Last changed")).toBeTruthy();
+    expect(details.getByText("Sam Carter, Nov 2, 2026")).toBeTruthy();
+  });
+
+  it("says sample data, and leaves out Last changed when it hasn't changed", async () => {
+    show(LONER);
+    await screen.findByRole("heading", { level: 1 });
+    const details = within(screen.getByRole("region", { name: "Details" }));
+    expect(details.getByText("Sample data, Oct 31, 2026")).toBeTruthy();
+    expect(details.queryByText("Last changed")).toBeNull();
   });
 });

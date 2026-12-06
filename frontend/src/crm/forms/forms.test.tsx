@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 
-import { META, mockApi, renderApp, user } from "../../test-utils";
+import { META, SAMPLE_RECORD, mockApi, renderApp, user } from "../../test-utils";
 import type { ContactDetail, Deal, OrganizationDetail, TimelineEntry } from "../queries";
 import { EditActivity, LogActivity } from "./ActivityForm";
 import { ContactForm } from "./ContactForm";
@@ -16,6 +16,7 @@ const CONTACTS = [{ id: 11, name: "Sam Carter", organization_id: 1, organization
 const READS = { "GET /meta": META, "GET /organizations": ORGANIZATIONS, "GET /contacts": CONTACTS };
 
 const ORGANIZATION: OrganizationDetail = {
+  ...SAMPLE_RECORD,
   id: 1,
   name: "Harbor & Pine",
   website: null,
@@ -25,6 +26,7 @@ const ORGANIZATION: OrganizationDetail = {
   deals: [],
 };
 const CONTACT: ContactDetail = {
+  ...SAMPLE_RECORD,
   id: 11,
   name: "Sam Carter",
   email: null,

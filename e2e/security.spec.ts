@@ -1,14 +1,15 @@
+import { execFileSync } from "node:child_process";
 import http from "node:http";
 import net from "node:net";
 import { networkInterfaces } from "node:os";
 import path from "node:path";
 
 import { expect, test } from "./fixtures";
-import { ROOT, addLinkedDeal, stack } from "./helpers";
+import { ROOT, WORKER_PERSON, addLinkedDeal, stack, standIn } from "./helpers";
 
-// There's no sign-in, so these are what keep customer data on this computer. They go
-// through the Vite address on purpose: it's the one the browser uses, and the backend's
-// own checks can't see what Vite adds in front of it.
+// Signing in keeps the data private, and these keep other websites and computers away
+// from it too. They go through the Vite address on purpose: it's the one the browser
+// uses, and the backend's own checks can't see what Vite adds in front of it.
 
 type Reply = { status: number; headers: http.IncomingHttpHeaders; body: Buffer };
 
@@ -37,11 +38,62 @@ const OTHER_ORIGINS = [
 ];
 const API_READS = ["/api/meta", "/api/organizations", "/api/contacts", "/api/deals", "/api/dashboard"];
 
+let workerToken: Promise<string> | undefined;
+
+/** The worker's sign-in, for requests sent by hand. */
+async function signedIn(): Promise<http.OutgoingHttpHeaders> {
+  workerToken ??= standIn.signIn(WORKER_PERSON).then((session) => session.access_token);
+  return { authorization: `Bearer ${await workerToken}` };
+}
+
+/** Every route, as the backend itself lists them, so one added later is checked too. */
+function everyRoute(): [string, string][] {
+  const script =
+    "import json\nfrom accountable.main import app\n" +
+    "print(json.dumps(sorted((m.upper(), p) for p, ops in app.openapi()['paths'].items() for m in ops)))";
+  return JSON.parse(execFileSync("uv", ["run", "--no-sync", "python", "-c", script], { cwd: ROOT, encoding: "utf8" }));
+}
+
+const SIGNED_OUT = { detail: "Sign in to continue." };
+
+test("every route refuses a request without a valid sign-in, through the Vite address", async () => {
+  const routes = everyRoute();
+  expect(routes).toContainEqual(["POST", "/api/deals/{deal_id}/move"]);
+  const forged = (await signedIn()).authorization!.toString().replace(/\.[^.]*$/, ".bm90LWEtc2lnbmF0dXJl");
+  const attempts: [string, http.OutgoingHttpHeaders][] = [
+    ["no token", {}],
+    ["a token with a forged signature", { authorization: forged }],
+    ["not a token", { authorization: "Bearer not-a-token" }],
+  ];
+  for (const [method, route] of routes) {
+    const target = route.replace(/\{[^}]+\}/g, "1");
+    for (const [what, headers] of attempts) {
+      for (const contentType of ["application/json", "text/plain"]) {
+        const reply = await send(stack.webPort, target, { ...headers, "content-type": contentType }, method);
+        expect(reply.status, `${method} ${target} with ${what}, ${contentType}`).toBe(401);
+        expect(JSON.parse(reply.body.toString())).toEqual(SIGNED_OUT);
+      }
+    }
+  }
+  for (const target of ["/api/nothing-here", "/api/organizations/not-an-id", "/api/organizations/99999999"]) {
+    const reply = await send(stack.webPort, target);
+    expect(reply.status, target).toBe(401);
+    expect(JSON.parse(reply.body.toString())).toEqual(SIGNED_OUT);
+  }
+});
+
+test("a signed-in request gets through the Vite address", async () => {
+  for (const route of API_READS) {
+    expect((await send(stack.webPort, route, await signedIn())).status, route).toBe(200);
+  }
+});
+
 for (const origin of OTHER_ORIGINS) {
   test(`a page from ${origin} isn't allowed to read replies`, async () => {
     for (const port of [stack.webPort, stack.apiPort]) {
       for (const route of API_READS) {
-        const reply = await send(port, route, { origin });
+        const reply = await send(port, route, { origin, ...(await signedIn()) });
+        expect(reply.status, `${port} ${route}`).toBe(200);
         expect(reply.headers["access-control-allow-origin"], `${port} ${route}`).toBeUndefined();
       }
     }
@@ -131,7 +183,7 @@ test("a wrong host is refused, whichever server it reaches", async () => {
 
 test("the local addresses are what's accepted", async () => {
   for (const host of [`localhost:${stack.webPort}`, `127.0.0.1:${stack.webPort}`]) {
-    expect((await send(stack.webPort, "/api/meta", { host })).status).toBe(200);
+    expect((await send(stack.webPort, "/api/meta", { host, ...(await signedIn()) })).status).toBe(200);
   }
 });
 
@@ -143,7 +195,7 @@ const OUTSIDE_FRONTEND = [
   ["uv.lock", "requires-python"],
   ["backend/accountable/db.py", "SQLITE_DBCONFIG_ENABLE_FKEY"],
   ["AGENTS.md", "Pytest and Playwright refuse"],
-  ["docs/spec.md", "Spec: the Accountable MVP"],
+  ["docs/spec.md", "# Spec: Accountable"],
   ["e2e/security.spec.ts", "A word from each file"],
 ] as const;
 

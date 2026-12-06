@@ -25,7 +25,7 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 
 ## Testing
 
-`npm test` runs a TypeScript type check, because Vite doesn't check types, then all three layers, and uses databases of its own. The tests never reach Supabase or the internet, need nothing in `.env`, and need no secrets in CI. Every unit test, old and new, runs in under a second on the project owner's computer, because CI runs on a much slower machine. The backend and frontend unit tests each fail if their coverage is under 80%: lines and branches for the backend, and statements, branches, functions and lines for the frontend. `frontend/src/main.tsx`, which only mounts the app, and the test helpers are left out of the frontend's figure.
+`npm test` runs a TypeScript type check, because Vite doesn't check types, then all three layers, and uses databases of its own. The tests never reach Supabase or the internet, need nothing in `.env`, and need no secrets in CI. Everything that keeps them local is in a few places: `testEnv` in `scripts/test-plan.mjs` gives every test runner the shell's environment with `DATABASE_URL` and every `SUPABASE_` setting removed and test values set, with `SUPABASE_URL` at `http://127.0.0.1:9`, where nothing listens, for the unit tests; nothing in the test scripts reads `.env`; and the guards in `backend/tests/conftest.py` and `playwright.config.ts` refuse a `DATABASE_URL` that isn't a SQLite file outside `data/`. Every unit test, old and new, runs in under a second on the project owner's computer, because CI runs on a much slower machine. The backend and frontend unit tests each fail if their coverage is under 80%: lines and branches for the backend, and statements, branches, functions and lines for the frontend. `frontend/src/main.tsx`, which only mounts the app, and the test helpers are left out of the frontend's figure.
 
 `npm run check` runs these checks side by side, then `npm test`, and ends with a table of what passed:
 
@@ -37,7 +37,7 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 
 `npm run check:quick` is the same without the end-to-end and speed tests. Neither one weakens a rule with a disable comment: code that breaks a rule gets fixed.
 
-**Backend (pytest)**, on a fresh temporary SQLite database each test, signed in with tokens the tests sign with a test key:
+**Backend (pytest)**, on a fresh temporary SQLite database each test, signed in with tokens the tests sign with an ES256 key made once per run. `conftest.py` points `auth.py` at that key rather than at `SUPABASE_URL`, its `api` fixture sends a valid token, and its `token(...)` helper makes expired, wrong-key, anonymous and other bad ones:
 
 - Every row of the stage rules, with today's date fixed, including hand-set probabilities and blank main contacts
 - Delete outcomes and the counts in `delete-impact`
@@ -47,20 +47,23 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 - All three timelines, with no duplicates
 - Sample data meets every line of M3, including when seeded on the 1st of a month
 - An emptied database stays empty after a restart
-- Migrations build the same tables as `tables.py`
-- Every route refuses a request with no token, an expired one, one signed with the wrong key and one that isn't for a signed-in user, with a 401 before any validation
+- Migrations build the same tables as `tables.py`, and, rendered as Postgres SQL without a database, make every id, value, position and foreign key `BIGINT` and turn row level security on for every table
+- `DATABASE_URL` choosing the database, and `lower` folding accented capitals on SQLite as Postgres does
+- The built frontend served for every app address, signed out, and never for an `/api` address
+- Every route, found from the app itself, refuses a request with no token, an expired one, one signed with the wrong key, one for the wrong audience, an anonymous one and a malformed header, with a 401 before any validation, with a bad body or the wrong content type, and at an unknown `/api` address
 - Who added and last changed each record and activity, including a stage change, a win that changes the contact, a ticked follow-up and a link blanked by a delete
 - The `users` table picking up a changed display name, and a person with no display name shown by email
 - Search: part of a name in any case, the three groups and their limit of 5, and `%` and `_` in the text taken literally
 - Seed and empty refusing any database that isn't a local SQLite file
 
-**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort. Vitest also runs the tests of the scripts in `scripts/` and of the reviewer subagent's hook in `.claude/hooks/`.
+**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, the table's search and sort, signing in and out, the token on every request, the top bar's search, the menu and the theme. They render signed in by default, through a sign-in client of their own, and never reach Supabase. Vitest also runs the tests of the scripts in `scripts/`, the stand-in's driven by the real `GoTrueClient`, and of the reviewer subagent's hook in `.claude/hooks/`.
 
 **End to end (Playwright Test)**, with the installed Chrome:
 
-- Each Playwright worker has its own servers, on ports from 5200 and 8800, its own temporary database and its own stand-in for Supabase Auth, with `reuseExistingServer` off. If they reused a server, they could attach to a running copy of the app and change real data.
-- Tests sign in through the stand-in with a test account, not anyone's real password. Most tests start signed in, and the sign-in tests start signed out.
-- Every test fails on any console error, and on any request to an address outside the computer. The second check proves the tests never touch Supabase.
+- Each Playwright worker has its own servers, on ports from 5200 and 8800, its own temporary database and its own stand-in for Supabase Auth on a port from 9000, with `reuseExistingServer` off. If they reused a server, they could attach to a running copy of the app and change real data.
+- The stand-in, `scripts/auth-stand-in.mjs`, answers the routes `@supabase/auth-js` uses with Supabase's reply shapes, and requires the `apikey` header as Supabase does. It signs with an ES256 key it makes when it starts, so no key is ever in the repo, and has routes of its own for the tests to add, rename and remove people and to ask for short-lived tokens.
+- Tests sign in through the stand-in with a test account, not anyone's real password. Most tests start signed in, through a session written under `accountable-auth` in Playwright's `storageState`, and `test.use({ signedIn: false })` starts a test signed out. The `request` fixture is a context that sends the worker's token, so the page never gets the token for free, which would hide a frontend that forgot it. `e2e/helpers.ts` has `standIn`, `newPerson`, `signInAs` and `requestAs` for tests with more than one person.
+- Every test fails on any console error, and on any request to an address outside the computer. The second check proves the tests never touch Supabase. `e2e/start.spec.ts` also starts a copy of the app with every proxy setting pointed at a dead port, leaving out only `127.0.0.1` and `localhost`, where the stand-in plays Supabase.
 - Drags use `page.mouse` with several small moves, because dnd-kit needs to see the pointer travel.
 - A stress run fills a test database to the limits in Q1 and checks the timings. It runs last and alone, because timings need a quiet machine.
 - Tests reach the app at 127.0.0.1, so a slow lookup of the name `localhost` can't stall them, and Chrome runs with `--disable-gpu`, because browsers compiling shaders side by side can hang on macOS.
@@ -68,10 +71,10 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 | Area | Requirements | Where it's tested |
 |---|---|---|
 | Starting and landing on the dashboard | C1, C2, N1 to N5, M1 to M6 | `e2e/start.spec.ts` |
-| Signing in and out, and every page and route refusing when signed out | U1 to U6, U10 | `e2e/auth.spec.ts`, `backend/tests/test_auth.py`, `backend/tests/test_every_route.py` |
-| Who added and changed each record | U7 to U9, R6, A4 | `e2e/people.spec.ts`, `backend/tests/test_people.py` |
+| Signing in and out, and every page and route refusing when signed out | U1 to U6, U10 | `e2e/auth.spec.ts`, `backend/tests/test_auth.py`, `backend/tests/test_every_route.py`, `frontend/src/lib/auth.test.ts`, `frontend/src/lib/api.test.ts`, `frontend/src/components/SignIn.test.tsx`, `frontend/src/App.test.tsx`, `scripts/auth-stand-in.test.mjs` |
+| Who added and changed each record | U7 to U9, R6, A4, M6 | `e2e/people.spec.ts`, `backend/tests/test_people.py`, `frontend/src/crm/Timeline.test.tsx`, `frontend/src/crm/pages/Organization.test.tsx`, `Contact.test.tsx`, `Deal.test.tsx`, `frontend/src/lib/people.test.ts` |
 | Tables, forms, delete, reset, empty | T1 to T9, F1 to F9, D1 to D3, C3 to C7 | `e2e/records.spec.ts`, `e2e/data.spec.ts`, `backend/tests/test_cli.py` |
-| Search in the top bar | N9 to N12 | `e2e/search.spec.ts`, `backend/tests/test_search.py` |
+| Search in the top bar | N9 to N12 | `e2e/search.spec.ts`, `backend/tests/test_search.py`, `frontend/src/crm/Search.test.tsx` |
 | Contact filter and record pages | T6, R1 to R5 | `e2e/records.spec.ts` |
 | Pipeline | P1 to P9, S1 to S6 | `e2e/pipeline.spec.ts` |
 | Activities and timelines | A1 to A5, S2, H6 | `e2e/activities.spec.ts` |
@@ -80,10 +83,12 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 | Five answers, two clicks | H9 | `e2e/problem.spec.ts`, then see decision 7 |
 | Real use | Everything | By hand, below |
 | Layout, console, keyboard, Chrome | N3, Q2, Q3, Q4 | `e2e/quality.spec.ts` |
-| The menu, the theme, System following the device, and remembering the choice after a reload | N7, N8 | `e2e/theme.spec.ts` |
+| The menu, the theme, System following the device, and remembering the choice after a reload | N7, N8 | `e2e/theme.spec.ts`, `frontend/src/components/AccountMenu.test.tsx`, `frontend/src/lib/theme.test.ts`, `frontend/src/components/Shell.test.tsx` |
 | Dark mode contrast | Q5, [Color tokens](design.md#color-tokens) | `frontend/src/tokens.test.ts`, which also pins light mode's values and checks every token has a dark value, then by eye |
-| Speed at the limits | Q1 | `e2e/stress.spec.ts` |
-| Security | Security | `e2e/security.spec.ts`, `backend/tests/test_every_route.py`, `backend/tests/test_security.py`, and a migration test that every table has row level security on |
+| Speed at the limits | Q1 | `e2e/stress.spec.ts`, and `backend/tests/test_limits.py` for the dashboard's data, the lists and the top bar's search |
+| Security | Security | `e2e/security.spec.ts`, `backend/tests/test_every_route.py`, `backend/tests/test_security.py`, and a migration test in `backend/tests/test_migrations.py` that every table has row level security on |
+| The settings, and the tests never reaching Supabase | C2, C10, [Settings](running.md#settings) | `scripts/setup.test.mjs`, `scripts/test-plan.test.mjs`, `backend/tests/test_db.py`, `e2e/start.spec.ts` |
+| Serving the built frontend | C8 | `backend/tests/test_serving.py` |
 | Running the built app as Render does | C8, C9 | By hand, against Supabase, then on Render |
 | When things go wrong | N4, N6, F10, F11, D1, P4 | `e2e/failures.spec.ts`, `frontend/src/crm/forms/forms.test.tsx`, `frontend/src/crm/queries.test.tsx` |
 | Layout rules, and no color named outside `styles.css` | [Layout rules](architecture.md#layout-rules), [Frontend](architecture.md#frontend) | `backend/tests/test_layout.py`, `frontend/src/layout.test.ts` |

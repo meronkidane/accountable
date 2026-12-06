@@ -3,20 +3,16 @@ import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "@playwright/test";
 
-import { READY } from "./scripts/test-plan.mjs";
+import { sqlitePath } from "./scripts/setup.mjs";
+import { READY, unsafeTestDatabase } from "./scripts/test-plan.mjs";
 
 const root = path.dirname(fileURLToPath(import.meta.url));
-const database = process.env.ACCOUNTABLE_DB;
 
-// scripts/test.mjs picks the path once and passes it down. A wrong one here
-// would wipe real records when a test resets the database.
-if (!database) {
-  throw new Error("ACCOUNTABLE_DB isn't set. Run the tests with npm test.");
-}
-const fromData = path.relative(path.join(root, "data"), path.resolve(database));
-if (!fromData.startsWith("..") && !path.isAbsolute(fromData)) {
-  throw new Error(`Refusing to run against ${database}: that's where real data lives.`);
-}
+// scripts/test.mjs picks the database once and passes it down. Anything but a SQLite
+// file outside data/ could be real records, which a test's reset would wipe.
+const refusal = unsafeTestDatabase(process.env.DATABASE_URL, root);
+if (refusal) throw new Error(refusal);
+const database = sqlitePath(process.env.DATABASE_URL)!;
 
 export default defineConfig({
   testDir: "e2e",

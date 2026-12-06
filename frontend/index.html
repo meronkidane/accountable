@@ -6,14 +6,20 @@
     <link rel="icon" href="data:," />
     <title>Accountable</title>
     <script>
-      // Applies the remembered mode before the first paint, so a dark page never flashes
-      // light. It runs before any module loads, so it repeats MODE_KEY and DARK_CLASS from
-      // src/lib/theme.ts, and src/theme-script.test.ts checks they agree.
-      try {
-        if (localStorage.getItem("accountable-mode") === "dark") document.documentElement.classList.add("dark");
-      } catch {
-        // A browser that refuses storage opens in light mode.
-      }
+      // Applies the remembered theme before the first paint, so a dark page never flashes
+      // light. It runs before any module loads, so it repeats MODE_KEY, DARK_CLASS and
+      // DEVICE_DARK from src/lib/theme.ts, and src/theme-script.test.ts checks they agree.
+      // Anything but light or dark stored, or storage refused, is System, which follows the device.
+      (function () {
+        let theme = null;
+        try {
+          theme = localStorage.getItem("accountable-mode");
+        } catch {
+          // A browser that refuses storage opens on System.
+        }
+        const device = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+        if (theme === "dark" || (theme !== "light" && device)) document.documentElement.classList.add("dark");
+      })();
     </script>
     <!-- Linked here, not imported from main.tsx, so the first paint waits for the colors. -->
     <link rel="stylesheet" href="/src/styles.css" />

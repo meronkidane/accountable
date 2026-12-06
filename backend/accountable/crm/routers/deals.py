@@ -4,17 +4,21 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import delete, func, select, update
 
-from accountable import db
+from accountable import auth, db
 from accountable.crm import rules, schemas, timeline
 from accountable.crm.tables import activities, contacts, deals, organizations, stage_changes
 
 router = APIRouter(prefix="/deals")
 
+_joined, _names = auth.with_names(
+    deals, deals.outerjoin(organizations).outerjoin(contacts, deals.c.main_contact_id == contacts.c.id)
+)
 _with_names = select(
     deals,
     organizations.c.name.label("organization_name"),
     contacts.c.name.label("main_contact_name"),
-).select_from(deals.outerjoin(organizations).outerjoin(contacts, deals.c.main_contact_id == contacts.c.id))
+    *_names,
+).select_from(_joined)
 
 FUTURE_CLOSE = "A won or lost deal can't have a close date in the future"
 
@@ -65,6 +69,7 @@ def add_deal(
     body: schemas.DealCreate,
     today: Annotated[date, Depends(db.local_today)],
     now: Annotated[datetime, Depends(db.utc_now)],
+    by: auth.SignedIn,
 ) -> schemas.Deal:
     values = body.model_dump()
     if values["close_date"] is None and values["stage"] in rules.OPEN_STAGES:
@@ -72,7 +77,7 @@ def add_deal(
     _check_close_date(values["stage"], values["close_date"], today)
     with db.writing() as conn:
         _check_links(conn, values)
-        return _reply(_get(conn, rules.add_deal(conn, values, today=today, now=now)))
+        return _reply(_get(conn, rules.add_deal(conn, values, today=today, now=now, by=by.id)))
 
 
 @router.get("/{deal_id}")
@@ -87,6 +92,7 @@ def edit_deal(
     body: schemas.DealUpdate,
     today: Annotated[date, Depends(db.local_today)],
     now: Annotated[datetime, Depends(db.utc_now)],
+    by: auth.SignedIn,
 ) -> schemas.Deal:
     fields = body.model_dump(exclude_unset=True)
     with db.writing() as conn:
@@ -103,9 +109,9 @@ def edit_deal(
         # Links go first, so a deal won in this same edit reaches its new contact.
         given = {key: fields.pop(key) for key in ("probability", "close_date") if moving and key in fields}
         if fields:
-            conn.execute(update(deals).where(deals.c.id == deal_id).values(**fields))
+            conn.execute(update(deals).where(deals.c.id == deal_id).values(**fields, updated_by=by.id))
         if moving:
-            rules.change_stage(conn, deal_id, stage, today=today, now=now, **given)
+            rules.change_stage(conn, deal_id, stage, today=today, now=now, by=by.id, **given)
         return _reply(_get(conn, deal_id))
 
 
@@ -115,10 +121,11 @@ def move_deal(
     body: schemas.DealMove,
     today: Annotated[date, Depends(db.local_today)],
     now: Annotated[datetime, Depends(db.utc_now)],
+    by: auth.SignedIn,
 ) -> schemas.MoveResult:
     with db.writing() as conn:
         _get(conn, deal_id)
-        result = rules.change_stage(conn, deal_id, body.stage, today=today, now=now, to_top=False)
+        result = rules.change_stage(conn, deal_id, body.stage, today=today, now=now, by=by.id, to_top=False)
         # A card dropped on itself stays put, unless it's changed column and isn't there yet.
         if result.changed or body.before_deal_id != deal_id:
             rules.place_deal(conn, deal_id, body.stage, body.before_deal_id)

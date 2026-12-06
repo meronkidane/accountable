@@ -1,7 +1,17 @@
-import type { Page } from "@playwright/test";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
-import { addActivity, addLinkedDeal, card, column, dropAtEnd, isoDay, resetToSampleData } from "./helpers";
+import {
+  WORKER_PERSON,
+  addActivity,
+  addLinkedDeal,
+  card,
+  column,
+  dropAtEnd,
+  isoDay,
+  moveSaved,
+  resetToSampleData,
+} from "./helpers";
 
 test.beforeAll(resetToSampleData);
 
@@ -11,8 +21,8 @@ const SIZES = [
   { width: 1440, height: 900 },
 ];
 
-async function recordPaths(page: Page) {
-  const get = async (route: string) => (await (await page.request.get(`/api${route}`)).json())[0].id;
+async function recordPaths(request: APIRequestContext) {
+  const get = async (route: string) => (await (await request.get(`/api${route}`)).json())[0].id;
   return [
     `/organizations/${await get("/organizations")}`,
     `/contacts/${await get("/contacts")}`,
@@ -21,9 +31,9 @@ async function recordPaths(page: Page) {
 }
 
 for (const size of SIZES) {
-  test(`no screen scrolls sideways at ${size.width} by ${size.height}`, async ({ page }) => {
+  test(`no screen scrolls sideways at ${size.width} by ${size.height}`, async ({ page, request }) => {
     await page.setViewportSize(size);
-    for (const path of [...SECTIONS, ...(await recordPaths(page))]) {
+    for (const path of [...SECTIONS, ...(await recordPaths(request))]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle");
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
@@ -89,20 +99,22 @@ for (const mode of MODES) {
 
     await page.goto("/pipeline");
     await expect(card(page, walked)).toBeVisible();
+    const saved = moveSaved(page);
     await dropAtEnd(page, walked, "lost");
     await expect(column(page, "lost").locator(`[data-deal="${walked}"]`)).toBeVisible();
-    await page.waitForLoadState("networkidle");
+    await saved;
   });
 
   test(`every control can be reached by Tab and shows a focus ring in ${mode} mode`, async ({ page }) => {
     await useMode(page, mode);
     await page.goto("/organizations");
     await expect(page.locator("tbody tr").first()).toBeVisible();
-    const table = await tabThrough(page, 19);
+    // The top bar's search box and account menu come before the page's own controls.
+    const table = await tabThrough(page, 21);
     for (const name of [
       "A Dashboard",
       "A Deals",
-      `BUTTON Switch to ${mode === "dark" ? "light" : "dark"} mode`,
+      "BUTTON Account menu",
       "BUTTON Add organization",
       "INPUT Search organizations",
       "BUTTON Name",
@@ -114,17 +126,47 @@ for (const mode of MODES) {
 
     await page.goto("/");
     await expect(page.getByTestId("follow-up").first()).toBeVisible();
-    const dashboard = await tabThrough(page, 17);
+    const dashboard = await tabThrough(page, 18);
     expect([...dashboard].some((name) => name.startsWith("INPUT Mark "))).toBe(true);
     expect([...dashboard]).toContain("A Open the pipeline");
 
     await page.goto("/pipeline");
     await expect(page.locator("[data-deal]").first()).toBeVisible();
-    const board = await tabThrough(page, 11);
+    const board = await tabThrough(page, 12);
     expect([...board].some((name) => name.startsWith("BUTTON Add deal to "))).toBe(true);
     expect([...board].some((name) => name.startsWith("A $"))).toBe(true);
   });
 }
+
+test.describe("the sign-in screen", () => {
+  test.use({ signedIn: false });
+
+  for (const mode of MODES) {
+    test(`logs no console errors and can be used by keyboard, with a focus ring, in ${mode} mode`, async ({ page }) => {
+      await useMode(page, mode);
+      await page.goto("/deals");
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+      const controls = [
+        page.getByLabel("Email"),
+        page.getByLabel("Password"),
+        page.getByRole("button", { name: "Sign in" }),
+      ];
+      for (const control of controls) {
+        await page.keyboard.press("Tab");
+        await expect(control).toBeFocused();
+        await expect(control).toHaveCSS("outline-style", "solid");
+      }
+
+      await controls[0].focus();
+      await page.keyboard.type(WORKER_PERSON.email);
+      await page.keyboard.press("Tab");
+      await page.keyboard.type(WORKER_PERSON.password);
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { level: 1, name: "Deals" })).toBeVisible();
+      await page.waitForLoadState("networkidle");
+    });
+  }
+});
 
 /** Opens the dashboard from another screen and records the revenue line on every frame while it mounts. */
 async function lineFrames(page: Page) {

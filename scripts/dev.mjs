@@ -1,12 +1,17 @@
-// npm run dev: setup, port check, both servers, then the address.
+// npm run dev: settings, setup, port check, both servers, then the address.
+// With --local (npm run dev:local) it ignores the settings file and uses a local
+// SQLite database and a stand-in for Supabase Auth instead, so nothing shared is touched.
 
 import net from "node:net";
 import path from "node:path";
 
-import { ROOT, setup, start } from "./setup.mjs";
+import { STAND_IN_PUBLISHABLE_KEY, TEST_ACCOUNT, startStandIn } from "./auth-stand-in.mjs";
+import { ROOT, loadSettings, requireSettings, setup, sqliteUrl, start } from "./setup.mjs";
 
+const local = process.argv.includes("--local");
 const webPort = Number(process.env.ACCOUNTABLE_WEB_PORT ?? 5173);
 const apiPort = Number(process.env.ACCOUNTABLE_API_PORT ?? 8765);
+const authPort = Number(process.env.ACCOUNTABLE_AUTH_PORT ?? 8766);
 const READY_TIMEOUT_MS = 60_000;
 
 // "localhost" can reach either address, so another app on ::1 would take the
@@ -27,10 +32,11 @@ async function stopIfTaken(port) {
   }
 }
 
+// Any reply counts, since /api/meta answers 401 to a request without a sign-in.
 async function answers(url) {
   try {
-    const reply = await fetch(url, { signal: AbortSignal.timeout(1000) });
-    return reply.ok;
+    await fetch(url, { signal: AbortSignal.timeout(1000) });
+    return true;
   } catch {
     return false;
   }
@@ -47,9 +53,25 @@ async function waitUntilReady(isRunning) {
   return false;
 }
 
+/** The settings for --local: a local database and this computer's own stand-in. */
+async function localSettings() {
+  await stopIfTaken(authPort);
+  const standIn = await startStandIn({ port: authPort });
+  return {
+    DATABASE_URL: sqliteUrl(path.join(ROOT, "data", "accountable.db")),
+    SUPABASE_URL: standIn.url,
+    SUPABASE_PUBLISHABLE_KEY: STAND_IN_PUBLISHABLE_KEY,
+  };
+}
+
+if (!local) {
+  loadSettings();
+  requireSettings();
+}
 setup();
 await stopIfTaken(webPort);
 await stopIfTaken(apiPort);
+const settings = local ? await localSettings() : {};
 
 const node = JSON.stringify(process.execPath);
 const concurrently = path.join(ROOT, "node_modules", "concurrently", "dist", "bin", "index.js");
@@ -65,7 +87,14 @@ const servers = start(
     `uv run --no-sync uvicorn accountable.main:app --host 127.0.0.1 --port ${apiPort} --log-level warning`,
     `${node} ${vite} ${frontend} --logLevel warn`,
   ],
-  { env: { ...process.env, ACCOUNTABLE_WEB_PORT: String(webPort), ACCOUNTABLE_API_PORT: String(apiPort) } },
+  {
+    env: {
+      ...process.env,
+      ...settings,
+      ACCOUNTABLE_WEB_PORT: String(webPort),
+      ACCOUNTABLE_API_PORT: String(apiPort),
+    },
+  },
 );
 
 let running = true;
@@ -82,6 +111,10 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
 
 if (await waitUntilReady(() => running)) {
   console.log(`\nAccountable is running at http://localhost:${webPort}`);
+  if (local) {
+    console.log(`Sign in as ${TEST_ACCOUNT.email} with the password ${TEST_ACCOUNT.password}.`);
+    console.log("That account works only here, with the local stand-in for Supabase.");
+  }
   console.log("Keep this window open while you use it. Press Ctrl+C to stop.\n");
 } else if (running) {
   console.error("Accountable didn't start in time.");

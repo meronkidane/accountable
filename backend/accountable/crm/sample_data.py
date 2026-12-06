@@ -450,10 +450,11 @@ def _walk_deal(conn: Connection, walk: Walk, number: int, org_ids: dict, contact
         },
         today=first_day,
         now=moment(first_day, number),
+        by=None,
     )
     for step, stage in enumerate(walk.stages[1:], start=1):
         day = walk.last_step - timedelta(days=gap * (steps - step))
-        rules.change_stage(conn, deal_id, stage, today=day, now=moment(day, number + step))
+        rules.change_stage(conn, deal_id, stage, today=day, now=moment(day, number + step), by=None)
     return deal_id, first_day
 
 

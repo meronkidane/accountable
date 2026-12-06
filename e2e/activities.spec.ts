@@ -316,10 +316,15 @@ test("two quick ticks each stay gone from the dashboard", async ({ page, request
     }, 5);
   });
 
+  // The rows go before the saves come back, so the count is read once both have.
+  let saves = 0;
+  page.on("response", (reply) => {
+    if (/\/api\/activities\/\d+$/.test(new URL(reply.url()).pathname)) saves += 1;
+  });
   await row("Quick tick one").getByRole("checkbox").click();
   await row("Quick tick two").getByRole("checkbox").click();
   await expect(page.getByTestId("follow-up").filter({ hasText: "Quick tick" })).toHaveCount(0);
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => saves).toBe(2);
 
   expect(await page.evaluate(() => (window as unknown as { rowsSeen: number[] }).rowsSeen)).toEqual([2, 1, 0]);
 });

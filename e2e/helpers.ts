@@ -5,17 +5,100 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequest, APIRequestContext, Page } from "@playwright/test";
 
+import { STAND_IN_PUBLISHABLE_KEY, TEST_ACCOUNT } from "../scripts/auth-stand-in.mjs";
+import { sqliteUrl } from "../scripts/setup.mjs";
 import { stackFor } from "../scripts/test-plan.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** This Playwright worker's own servers and database. */
-export const stack = stackFor(Number(process.env.TEST_PARALLEL_INDEX ?? 0), process.env.ACCOUNTABLE_DB!);
-const stackEnv = { ...process.env, ACCOUNTABLE_DB: stack.database };
+export const stack = stackFor(Number(process.env.TEST_PARALLEL_INDEX ?? 0), process.env.DATABASE_URL!);
+/** This worker's stand-in for Supabase Auth, which scripts/test-servers.mjs started. */
+export const STAND_IN_URL = `http://127.0.0.1:${stack.authPort}`;
+const stackEnv = { ...process.env, DATABASE_URL: stack.databaseUrl, SUPABASE_URL: STAND_IN_URL };
 
 export const API = "/api";
+
+/** Where the frontend's auth-js keeps the session in localStorage. */
+export const AUTH_STORAGE_KEY = "accountable-auth";
+
+export type Person = { email: string; password: string; name?: string | null };
+
+/** Supabase's reply to a sign-in, which is also what auth-js stores. */
+export type Session = {
+  access_token: string;
+  refresh_token: string;
+  token_type: string;
+  expires_in: number;
+  expires_at: number;
+  user: { id: string; email: string; user_metadata: Record<string, unknown> };
+};
+
+/** The person every page and the request fixture are signed in as, unless a test says otherwise. */
+export const WORKER_PERSON: Person = TEST_ACCOUNT;
+
+async function standInCall(route: string, init: RequestInit) {
+  const reply = await fetch(`${STAND_IN_URL}${route}`, init);
+  if (!reply.ok) throw new Error(`The stand-in refused ${route}: ${reply.status} ${await reply.text()}`);
+  return reply.status === 204 ? null : reply.json();
+}
+
+/** This worker's stand-in for Supabase Auth, where tests add, rename and remove people. */
+export const standIn = {
+  /** Adds a person. token_lifetime, in seconds, makes their sign-in need renewing sooner. */
+  add: (person: Person & { token_lifetime?: number }) =>
+    standInCall("/stand-in/users", { method: "POST", body: JSON.stringify(person) }),
+  /** A new display name, or null for none. It reaches their token at their next renewal or sign-in. */
+  rename: (email: string, name: string | null) =>
+    standInCall("/stand-in/users", { method: "POST", body: JSON.stringify({ email, name }) }),
+  /** Removes a person, so their next renewal fails, as removing them in Supabase's dashboard does. */
+  remove: (email: string) => standInCall("/stand-in/remove", { method: "POST", body: JSON.stringify({ email }) }),
+  signIn: (person: Person): Promise<Session> =>
+    standInCall("/auth/v1/token?grant_type=password", {
+      method: "POST",
+      headers: { apikey: STAND_IN_PUBLISHABLE_KEY, "Content-Type": "application/json" },
+      body: JSON.stringify({ email: person.email, password: person.password }),
+    }),
+};
+
+let peopleMade = 0;
+
+/** A person of the test's own, added to the stand-in, with an email no other test uses. */
+export async function newPerson(name: string | null, extra: { token_lifetime?: number } = {}): Promise<Person> {
+  peopleMade += 1;
+  const tag = `${stack.authPort}-${Date.now()}-${peopleMade}`;
+  const person = { email: `person-${tag}@accountable.example`, password: `password-${tag}`, name };
+  await standIn.add({ ...person, ...extra });
+  return person;
+}
+
+/** The browser storage that makes a page start signed in, for every address the tests open. */
+export function signedInState(session: Session, origins: string[]) {
+  const localStorage = [{ name: AUTH_STORAGE_KEY, value: JSON.stringify(session) }];
+  return { cookies: [], origins: origins.map((origin) => ({ origin, localStorage })) };
+}
+
+/**
+ * Signs the page in as this person, the way a stored sign-in from an earlier visit
+ * would, then opens the address. Returns their session.
+ */
+export async function signInAs(page: Page, person: Person, address = "/") {
+  const session = await standIn.signIn(person);
+  if (!page.url().startsWith("http")) await page.goto(address);
+  await page.evaluate(
+    ([key, value]) => window.localStorage.setItem(key, value),
+    [AUTH_STORAGE_KEY, JSON.stringify(session)],
+  );
+  await page.goto(address);
+  return session;
+}
+
+/** An API context of its own that sends this session's token, as the frontend does. */
+export function requestAs(api: APIRequest, session: Session, baseURL?: string) {
+  return api.newContext({ baseURL, extraHTTPHeaders: { Authorization: `Bearer ${session.access_token}` } });
+}
 
 function database(command: "seed" | "empty") {
   execFileSync("uv", ["run", "--no-sync", "python", "-m", "accountable.cli", command, "--yes"], {
@@ -135,6 +218,17 @@ export async function dropAbove(page: Page, name: string, target: string) {
 }
 
 /** Drops at the end of a column, scrolling it there first if it's long. */
+/**
+ * Resolves with the reply to the board's next move. Start waiting before the drop or key
+ * press: the board shows a move before it's saved, so the page can look done while the
+ * save is still on its way.
+ */
+export function moveSaved(page: Page) {
+  return page.waitForResponse(
+    (reply) => /\/api\/deals\/\d+\/move$/.test(new URL(reply.url()).pathname) && reply.request().method() === "POST",
+  );
+}
+
 export async function dropAtEnd(page: Page, name: string, stage: string) {
   await page.getByTestId(`cards-${stage}`).evaluate((list) => {
     list.scrollTop = list.scrollHeight;
@@ -175,7 +269,9 @@ export function makeCopyFolder() {
 export function copyEnv(database: string, extra: Record<string, string> = {}) {
   return {
     ...process.env,
-    ACCOUNTABLE_DB: database,
+    DATABASE_URL: sqliteUrl(database),
+    // The worker's own stand-in, so a page signed in for the worker is signed in here too.
+    SUPABASE_URL: STAND_IN_URL,
     ACCOUNTABLE_WEB_PORT: String(COPY_WEB_PORT),
     ACCOUNTABLE_API_PORT: String(COPY_API_PORT),
     ACCOUNTABLE_VITE_CACHE: `${database}.vite`,
@@ -238,8 +334,8 @@ export function dataCommand(database: string, command: "seed" | "empty", extra: 
 }
 
 const HOLD_WRITES = `
-import os, sqlite3, sys
-connection = sqlite3.connect(os.environ["ACCOUNTABLE_DB"], isolation_level=None)
+import sqlite3, sys
+connection = sqlite3.connect(sys.argv[1], isolation_level=None)
 connection.execute("BEGIN IMMEDIATE")
 print("locked", flush=True)
 sys.stdin.read()
@@ -251,7 +347,7 @@ connection.execute("COMMIT")
  * in the browser. Saves wait until the function this returns is called.
  */
 export async function holdDatabaseWrites() {
-  const child = spawn("uv", ["run", "--no-sync", "python", "-c", HOLD_WRITES], {
+  const child = spawn("uv", ["run", "--no-sync", "python", "-c", HOLD_WRITES, stack.database], {
     cwd: ROOT,
     env: stackEnv,
     stdio: ["pipe", "pipe", "inherit"],

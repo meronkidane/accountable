@@ -2,14 +2,32 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
+import { missingSetting } from "../scripts/setup.mjs";
+
 const webPort = Number(process.env.ACCOUNTABLE_WEB_PORT ?? 5173);
 const apiPort = Number(process.env.ACCOUNTABLE_API_PORT ?? 8765);
 // The tests set their own cache so they can't disturb a running copy.
 const cacheDir = process.env.ACCOUNTABLE_VITE_CACHE ?? "node_modules/.vite";
 
+// The unit tests never reach Supabase, so any address will do for them.
+const UNIT_TEST_SETTINGS = { SUPABASE_URL: "http://supabase.test", SUPABASE_PUBLISHABLE_KEY: "unit-test-key" };
+
+/** The only settings the browser gets. Everything else in the environment stays out of the bundle. */
+function browserSettings() {
+  const env = process.env.VITEST ? { ...UNIT_TEST_SETTINGS, ...process.env } : process.env;
+  const settings = { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY };
+  // npm run dev has already checked these, so this stops a build without them, with the same words.
+  const problem = missingSetting(env);
+  if (problem) throw new Error(problem);
+  return Object.fromEntries(
+    Object.entries(settings).map(([name, value]) => [`import.meta.env.${name}`, JSON.stringify(value)]),
+  );
+}
+
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   cacheDir,
+  define: browserSettings(),
   server: {
     host: "127.0.0.1",
     port: webPort,
@@ -41,6 +59,7 @@ export default defineConfig({
       "date-fns",
       "sonner",
       "lucide-react",
+      "@supabase/auth-js",
     ],
   },
   test: {

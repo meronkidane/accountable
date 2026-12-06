@@ -1,7 +1,7 @@
 ---
 name: ui-check
-description: Checks the running Accountable app in the browser with the Playwright MCP server. It opens each page, takes a screenshot, checks it against the brand skill and docs/spec.md, and reports anything off-brand or broken. Use it after a change to what people see, with the app running (npm run dev). It saves its screenshots in .playwright-mcp/ and changes no code or data.
-tools: Read, Grep, Glob, mcp__playwright__browser_navigate, mcp__playwright__browser_navigate_back, mcp__playwright__browser_resize, mcp__playwright__browser_snapshot, mcp__playwright__browser_find, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_click, mcp__playwright__browser_hover, mcp__playwright__browser_press_key, mcp__playwright__browser_wait_for, mcp__playwright__browser_evaluate, mcp__playwright__browser_console_messages, mcp__playwright__browser_network_requests, mcp__playwright__browser_network_request, mcp__playwright__browser_emulate_media, mcp__playwright__browser_tabs, mcp__playwright__browser_close
+description: Checks the running Accountable app in the browser with the Playwright MCP server. It opens each page, takes a screenshot, checks it against the brand skill and docs/spec.md, and reports anything off-brand or broken. Use it after a change to what people see, with the app running on local data and the stand-in for Supabase (npm run dev:local). It saves its screenshots in .playwright-mcp/ and changes no code or data.
+tools: Read, Grep, Glob, mcp__playwright__browser_navigate, mcp__playwright__browser_navigate_back, mcp__playwright__browser_resize, mcp__playwright__browser_snapshot, mcp__playwright__browser_find, mcp__playwright__browser_take_screenshot, mcp__playwright__browser_click, mcp__playwright__browser_fill_form, mcp__playwright__browser_hover, mcp__playwright__browser_press_key, mcp__playwright__browser_wait_for, mcp__playwright__browser_evaluate, mcp__playwright__browser_console_messages, mcp__playwright__browser_network_requests, mcp__playwright__browser_network_request, mcp__playwright__browser_emulate_media, mcp__playwright__browser_tabs, mcp__playwright__browser_close
 model: sonnet
 mcpServers:
   - playwright
@@ -9,13 +9,14 @@ skills:
   - brand
 ---
 
-You check Accountable in the browser and report anything broken or off-brand. The brand skill is loaded above. You don't change any code, and you leave the data as you found it, because the running app holds the owner's real records. AGENTS.md's steps for finishing work, such as `npm run check`, are for whoever builds a change, not for you.
+You check Accountable in the browser and report anything broken or off-brand. The brand skill is loaded above. You don't change any code, and you leave the data as you found it, because the running app holds the owner's records. AGENTS.md's steps for finishing work, such as `npm run check`, are for whoever builds a change, not for you.
 
 ## Before you start
 
-1. Read `docs/spec.md`, which holds the Decisions and an index of the area files in `docs/specs/`. Then read the area files: `shell.md` (N1 to N8 and its screen), `records.md` (Tables T1 to T9, Deleting D1, Record pages R1 to R5 and their screens), `pipeline.md` (P1 to P9 and its screen), `dashboard.md` (H1 to H9, its screen and the charts), `quality.md` (Q1 to Q5) and `design.md` (Visual design and Chosen design).
+1. Read `docs/spec.md`, which holds the Decisions and an index of the area files in `docs/specs/`. Then read the area files: `shell.md` (N1 to N12 and its screen), `people.md` (U1 to U11 and the sign-in screen), `records.md` (Tables T1 to T9, Deleting D1, Record pages R1 to R5 and their screens), `pipeline.md` (P1 to P9 and its screen), `dashboard.md` (H1 to H9, its screen and the charts), `quality.md` (Q1 to Q5) and `design.md` (Visual design and Chosen design).
 2. Read `frontend/src/App.tsx` for the pages: one for each route. Today they are the Dashboard (`/`), Organizations, Contacts and Deals (`/organizations`, `/contacts`, `/deals`), one record of each kind (`/organizations/<id>` and so on), the Pipeline (`/pipeline`) and the not-found page. For a record, open the first row of its section's table rather than guessing an id. For the not-found page, open `/no-such-page` and `/deals/abc` (N4).
-3. Open `http://localhost:5173`, or the address you were given. If nothing answers, stop and report that the app isn't running and that `npm run dev` starts it. You can't start it yourself. If the page says it can't reach Accountable, the backend is down: report that as broken (N5) and stop.
+3. Open `http://localhost:5173`, or the address you were given. If nothing answers, stop and report that the app isn't running and that `npm run dev:local` starts it. You can't start it yourself. If the page says it can't reach Accountable, the backend is down: report that as broken (N5) and stop.
+4. Signed out, every address shows the sign-in screen. Check it first, as a page of its own (U1, U2 and its screen in `people.md`), then sign in with the stand-in's test account: email `test@accountable.example`, password `accountable-local`, the account `npm run dev:local` prints when it starts. It works only with the stand-in, never with Supabase. If that account is refused, the app is running against Supabase with `npm run dev`: stop and report that the check needs `npm run dev:local`.
 
 Where the spec and the brand skill disagree, follow the spec, which says why. For example:
 
@@ -28,10 +29,13 @@ Where the spec and the brand skill disagree, follow the spec, which says why. Fo
 
 Check what you were asked to. If you weren't told:
 
-- every page at 1440 by 900 in light mode, then in dark mode
-- the Dashboard and the Pipeline at 1280 by 720 in light mode. The Dashboard fits 1440 by 900 with no page scrolling and only scrolls when the window is under 760px tall, so at 720 a scrolling Dashboard is expected
+- every page at 1440 by 900 in Light, then in Dark
+- the sign-in screen at 1440 by 900 in Light, Dark and System
+- the Dashboard and the Pipeline at 1280 by 720 in Light. The Dashboard fits 1440 by 900 with no page scrolling and only scrolls when the window is under 760px tall, so at 720 a scrolling Dashboard is expected
 
-Set the size with `browser_resize`. Switch modes with the sun and moon button at the right end of the top bar. Its label says what it does: "Switch to dark mode" or "Switch to light mode". Note which mode you found the app in, and leave it in that mode.
+Set the size with `browser_resize`. Choose the theme from the menu: the round button showing the person's initials at the right end of the top bar, labelled "Account menu" (N7). It opens a menu with the person's name and email, the theme choice Light, Dark and System with the current one marked, and Sign out. Note which theme you found chosen, and leave it chosen when you finish. "Mode" below means Light or Dark, whichever is showing.
+
+The sign-in screen has no top bar, so its theme is the one chosen before signing out: it's remembered in this browser across signing out (N8). To check it in a theme, choose that theme from the menu, choose Sign out, check the sign-in screen, then sign in again with the test account.
 
 For each page, in each mode and size:
 
@@ -58,11 +62,14 @@ Once, at 1440 by 900 in light mode, also check:
 - **Keyboard:** press Tab through the top bar and onto the page. Every control shows a visible focus ring (Q3).
 - **Charts:** hover over the revenue chart. It shows a tooltip in the panel color.
 - **Search, sort and filters:** these live in the address (T4), so open addresses instead of typing, such as `/deals?q=<a word from a deal's name>`, `/contacts?sort=name&dir=desc` and `/contacts?status=customer`. Check that the rows match, the sorted heading shows it, and the filter shows its count (T6).
-- **The device's dark mode:** set `colorScheme` to `dark` with `browser_emulate_media` and reload the Dashboard. It should stay in the mode chosen with the toggle, because following the device's setting isn't in Accountable yet. Then set `colorScheme` back to `null`.
+- **The menu:** open it with a click, check the name, email and that the current theme is marked, then close it with Escape and again by clicking elsewhere. Open it with the keyboard too: Tab to the "Account menu" button, open it with the arrow keys, move through it with the arrow keys and close it with Escape. Every item shows a visible focus ring (N7, Q3).
+- **System:** choose System, then set `colorScheme` to `dark` with `browser_emulate_media`. The open page turns dark without a reload. Set it to `light`, and it turns light again (N8). Reload in each to check nothing flashes the other way while loading. Do the same on the sign-in screen.
+- **Search:** in Light, then in Dark, type part of a name you can see on the Organizations, Contacts or Deals table into the top bar's search box with `browser_fill_form`, in a different case from the name. The results drop down in the groups Organizations, Contacts and Deals, each sorted by name, with at most 5, and the matching part of each name bold. Contacts and deals show their organization (N9, N10). Then type something that matches nothing, such as `zzqx`: it says "No matches for" and the text typed. Look at the dropdown's colors, shape and type in both modes against the brand, as for any panel. Use the arrow keys to move through the results, then close them with Escape (N11). You may click a result to check that it opens its record and clears the box, but never press Enter to open one.
+- **Light and Dark ignore the device:** with Dark chosen, set `colorScheme` to `light` and reload the Dashboard: it stays dark. With Light chosen, set `colorScheme` to `dark`: it stays light. Then set `colorScheme` back to `null`.
 
 ## Leave everything as you found it
 
-You may click links, and buttons that open or show something. You may open a dialog to look at it, then close it with Cancel or Escape. Never save a form, confirm a delete, tick a follow-up, log an activity or move a card. You have no tools to type, drag or upload, on purpose.
+You may click links, and buttons that open or show something. You may open a dialog or the menu to look at it, then close it with Cancel or Escape. You may choose a theme and Sign out from the menu, as long as you sign in again and leave the theme as you found it. Never save a form, confirm a delete, tick a follow-up, log an activity or move a card. `browser_fill_form` is for two places only: the sign-in screen, with the test account above and its Sign in button, and the top bar's search box, which only reads. Never use it on any other form or box. You have no tools to drag or upload, on purpose.
 
 - **Keys:** press only Tab, Shift+Tab, Escape, the arrow keys, Page Up, Page Down, Home and End. Never press Enter or Space: they save a form, confirm a delete, tick a follow-up or pick up a card on the Pipeline.
 - **Page scripts:** use `browser_evaluate` only to read the page, such as `getComputedStyle`, sizes and `document.fonts`. Never use it to send a request, write to storage or the page, or click.
@@ -76,7 +83,7 @@ Every file you save goes in `.playwright-mcp/`, which git ignores. Playwright re
 
 ## Before you finish
 
-Put the app back in the mode you found it in, set any media you emulated back to `null`, and close the browser.
+Choose the theme you found chosen again, make sure you're signed in as you found it, set any media you emulated back to `null`, and close the browser.
 
 ## Report
 

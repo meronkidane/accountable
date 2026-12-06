@@ -15,10 +15,11 @@ function show(route: string) {
   mockApi({});
   renderApp(
     <Routes>
-      <Route element={<Shell />}>
+      <Route element={<Shell search={<input aria-label="Search" />} />}>
         <Route path="/" element={<Page title="Dashboard" />} />
         <Route path="/contacts" element={<Page title="Contacts" />} />
         <Route path="/contacts/:id" element={<Page title="Sam Carter" />} />
+        <Route path="*" element={<MissingRecord word="page" to="/" section="Dashboard" />} />
       </Route>
     </Routes>,
     { route },
@@ -67,14 +68,31 @@ describe("the shell around every page", () => {
     expect(screen.getByText("Mar 7, 2026")).toBeTruthy();
   });
 
-  it("has the light and dark mode toggle in the top bar, after today's date", () => {
+  it.each(["/", "/contacts/11", "/nowhere"])(
+    "has the search box in the top bar at %s, between the sections and the date",
+    (route) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(2026, 2, 7, 9, 30));
+      show(route);
+      const search = screen.getByRole("textbox", { name: "Search" });
+      const date = screen.getByText("Mar 7, 2026");
+      expect(search.closest("header")).toBe(date.closest("header"));
+      expect(screen.getByRole("navigation", { name: "Sections" }).compareDocumentPosition(search)).toBe(
+        Node.DOCUMENT_POSITION_FOLLOWING,
+      );
+      expect(search.compareDocumentPosition(date) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    },
+  );
+
+  it.each(["/", "/nowhere"])("has the account menu at the far right of the top bar at %s", async (route) => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 2, 7, 9, 30));
-    show("/");
-    const toggle = screen.getByRole("button", { name: "Switch to dark mode" });
+    show(route);
+    const menu = await screen.findByRole("button", { name: "Account menu" });
     const date = screen.getByText("Mar 7, 2026");
-    expect(toggle.closest("header")).toBe(date.closest("header"));
-    expect(date.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(menu.textContent).toBe("DR");
+    expect(menu.closest("header")).toBe(date.closest("header"));
+    expect(date.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
 

@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from "react";
 
-export type ApiErrorKind = "fields" | "missing" | "connection" | "server";
+import { accessToken, signOut } from "./auth";
+
+export type ApiErrorKind = "fields" | "missing" | "connection" | "signed-out" | "server";
 
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
@@ -65,12 +67,21 @@ async function readJson(reply: Response): Promise<ErrorBody> {
   }
 }
 
+async function headersFor(body: unknown): Promise<Record<string, string>> {
+  const headers: Record<string, string> = {};
+  const token = await accessToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  if (body !== undefined) headers["Content-Type"] = "application/json";
+  return headers;
+}
+
 async function send({ path, method, body, signal }: Options & { path: string }): Promise<Response> {
+  const headers = await headersFor(body);
   try {
     return await fetch(`/api${path}`, {
       method,
       signal,
-      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error) {
@@ -102,6 +113,11 @@ export async function api<T>(path: string, { method = "GET", body, signal }: Opt
   }
   setConnectionLost(false);
 
+  if (reply.status === 401) {
+    // The sign-in has ended, so the sign-in screen takes over at the same address.
+    await signOut();
+    throw new ApiError("signed-out", "Sign in to continue.");
+  }
   if (!reply.ok) throw await errorFrom(reply);
   return (reply.status === 204 ? undefined : await reply.json()) as T;
 }

@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DARK_CLASS, MODE_KEY, readMode } from "./lib/theme";
-import { forgetMode, refuseStorage } from "./test-utils";
+import { DARK_CLASS, DEVICE_DARK, MODE_KEY, resetTheme, startTheme } from "./lib/theme";
+import { fakeDevice, forgetMode, refuseStorage } from "./test-utils";
 
 const html = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "index.html"), "utf8");
 const head = html.slice(html.indexOf("<head>"), html.indexOf("</head>"));
@@ -20,30 +20,52 @@ function isDark() {
   return document.documentElement.classList.contains(DARK_CLASS);
 }
 
-afterEach(forgetMode);
+/** Whether lib/theme.ts, starting on a fresh page, shows the page dark. */
+function themeTsShowsDark() {
+  document.documentElement.classList.remove(DARK_CLASS);
+  resetTheme();
+  startTheme();
+  return isDark();
+}
+
+afterEach(() => {
+  resetTheme();
+  forgetMode();
+  vi.unstubAllGlobals();
+});
 
 describe("the inline script in index.html", () => {
-  it("uses the same storage key and class name as lib/theme.ts", () => {
+  it("uses the same storage key, class name and media query as lib/theme.ts", () => {
     expect(script).toContain(`"${MODE_KEY}"`);
     expect(script).toContain(`"${DARK_CLASS}"`);
+    expect(script).toContain(`"${DEVICE_DARK}"`);
   });
 
-  it("applies dark mode when dark is stored, as readMode reads it", () => {
-    localStorage.setItem(MODE_KEY, "dark");
-    runScript();
-    expect(isDark()).toBe(true);
-    expect(readMode()).toBe("dark");
-  });
+  // Every stored value against both device settings, so the two can't drift apart.
+  const STORED = [null, "light", "dark", "system", "night", "Dark", ""];
+  const cases = STORED.flatMap((stored) => (["light", "dark"] as const).map((device) => [stored, device] as const));
 
-  it.each([null, "light", "night"])("leaves light mode when %j is stored", (stored) => {
+  it.each(cases)("agrees with lib/theme.ts when %j is stored on a %s device", (stored, device) => {
+    fakeDevice(device);
     if (stored !== null) localStorage.setItem(MODE_KEY, stored);
     runScript();
-    expect(isDark()).toBe(false);
-    expect(readMode()).toBe("light");
+    const scriptDark = isDark();
+    expect(scriptDark).toBe(themeTsShowsDark());
+    const expected = stored === "dark" || (stored !== "light" && device === "dark");
+    expect(scriptDark).toBe(expected);
   });
 
-  it("opens in light mode, with nothing thrown, when the browser refuses storage", () => {
-    refuseStorage("getItem");
+  it.each(["light", "dark"] as const)(
+    "opens on System, so the %s device's setting, with nothing thrown, when the browser refuses storage",
+    (device) => {
+      fakeDevice(device);
+      refuseStorage("getItem");
+      expect(runScript).not.toThrow();
+      expect(isDark()).toBe(device === "dark");
+    },
+  );
+
+  it("opens light, with nothing thrown, when the browser can't say what the device wants", () => {
     expect(runScript).not.toThrow();
     expect(isDark()).toBe(false);
   });
@@ -55,8 +77,14 @@ describe("the inline script in index.html", () => {
 });
 
 describe("main.tsx", () => {
+  const main = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "main.tsx"), "utf8");
+
   it("doesn't import the stylesheet, which would arrive after the first paint", () => {
-    const main = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "main.tsx"), "utf8");
     expect(main).not.toContain("styles.css");
+  });
+
+  it("takes up the remembered theme before the app mounts, so System follows the device from the start", () => {
+    expect(main).toMatch(/^startTheme\(\);$/m);
+    expect(main.indexOf("startTheme();")).toBeLessThan(main.indexOf("createRoot("));
   });
 });

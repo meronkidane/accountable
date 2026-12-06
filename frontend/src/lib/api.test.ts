@@ -1,8 +1,11 @@
 import { QueryClient, onlineManager } from "@tanstack/react-query";
+import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { queryDefaults } from "../App";
+import { signInForTests } from "../test-utils";
 import { ApiError, CONNECTION_MESSAGE, api, isConnectionLost, onReconnect } from "./api";
+import { onSignedOut, useSession } from "./auth";
 
 function reply(status: number, body?: unknown, contentType = "application/json") {
   return new Response(body === undefined ? null : JSON.stringify(body), {
@@ -38,8 +41,45 @@ describe("api", () => {
     vi.stubGlobal("fetch", fetchMock);
     await api("/organizations", { method: "POST", body: { name: "Acme" } });
     const init = fetchMock.mock.calls[0][1];
-    expect(init?.headers).toEqual({ "Content-Type": "application/json" });
+    expect(init?.headers).toMatchObject({ "Content-Type": "application/json" });
     expect(init?.body).toBe('{"name":"Acme"}');
+  });
+
+  it("sends the sign-in token with every request", async () => {
+    signInForTests();
+    const fetchMock = vi.fn<typeof fetch>(async () => reply(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await api("/deals");
+    await api("/deals", { method: "POST", body: {} });
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.headers).toMatchObject({ Authorization: "Bearer token-for-dana-id" });
+    }
+  });
+
+  it("sends no token when signed out", async () => {
+    signInForTests(null);
+    const fetchMock = vi.fn<typeof fetch>(async () => reply(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+    await api("/deals");
+    expect(fetchMock.mock.calls[0][1]?.headers).toEqual({});
+  });
+
+  it("ends the session when the backend refuses the sign-in", async () => {
+    signInForTests();
+    const session = renderHook(() => useSession()).result;
+    await waitFor(() => expect(session.current).toBe("signed-in"));
+    const ended = vi.fn();
+    const stop = onSignedOut(ended);
+    vi.stubGlobal("fetch", async (url: string) =>
+      url.startsWith("/api") ? reply(401, { detail: "Sign in to continue." }) : reply(204),
+    );
+
+    const error = await failure();
+    expect(error.kind).toBe("signed-out");
+    await waitFor(() => expect(session.current).toBe("signed-out"));
+    expect(ended).toHaveBeenCalledOnce();
+    expect(isConnectionLost()).toBe(false);
+    stop();
   });
 
   it("turns a 422 into messages per field", async () => {

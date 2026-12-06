@@ -2,7 +2,8 @@
 
 Both delete rows inside one transaction and leave the file and tables in place,
 which is why they're safe with the app running and why an emptied database isn't
-treated as new.
+treated as new. Both work only on a local SQLite file, so nobody can wipe the
+shared data on Supabase by accident. Neither touches the people in users.
 """
 
 import argparse
@@ -14,6 +15,8 @@ from sqlalchemy import Connection, delete, func, select
 from accountable import db
 from accountable.crm import sample_data
 from accountable.crm.tables import activities, contacts, deals, organizations, stage_changes
+
+SHARED_DATA = "This would wipe the shared data, so it won't run. Point DATABASE_URL at a local SQLite file to use it."
 
 
 def fill_sample(conn: Connection) -> None:
@@ -56,6 +59,10 @@ def main(arguments: list[str] | None = None) -> int:
     parser.add_argument("--yes", action="store_true", help="skip the question")
     options = parser.parse_args(arguments)
     seeding = options.command == "seed"
+
+    if not db.is_local_sqlite():
+        print(SHARED_DATA)
+        return 1
 
     built = db.prepare_database(fill_sample if seeding else _nothing)
     if built:

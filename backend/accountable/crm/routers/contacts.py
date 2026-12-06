@@ -1,15 +1,14 @@
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import delete, func, insert, select, update
 
-from accountable import db
+from accountable import auth, db
 from accountable.crm import schemas, timeline
 from accountable.crm.tables import activities, contacts, deals, organizations
 
 router = APIRouter(prefix="/contacts")
 
-_with_organization = select(contacts, organizations.c.name.label("organization_name")).select_from(
-    contacts.outerjoin(organizations)
-)
+_joined, _names = auth.with_names(contacts, contacts.outerjoin(organizations))
+_with_organization = select(contacts, organizations.c.name.label("organization_name"), *_names).select_from(_joined)
 
 
 def _get(conn, contact_id: int):
@@ -44,10 +43,11 @@ def list_contacts() -> list[schemas.ContactRow]:
 
 
 @router.post("", status_code=201)
-def add_contact(body: schemas.ContactCreate) -> schemas.ContactDetail:
+def add_contact(body: schemas.ContactCreate, by: auth.SignedIn) -> schemas.ContactDetail:
     with db.writing() as conn:
         _check_organization(conn, body.organization_id)
-        new_id = db.inserted_id(conn.execute(insert(contacts).values(**body.model_dump())))
+        added = insert(contacts).values(**body.model_dump(), created_by=by.id, updated_by=by.id)
+        new_id = db.inserted_id(conn.execute(added))
         return _detail(conn, new_id)
 
 
@@ -58,7 +58,7 @@ def get_contact(contact_id: schemas.PathId) -> schemas.ContactDetail:
 
 
 @router.patch("/{contact_id}")
-def edit_contact(contact_id: schemas.PathId, body: schemas.ContactUpdate) -> schemas.ContactDetail:
+def edit_contact(contact_id: schemas.PathId, body: schemas.ContactUpdate, by: auth.SignedIn) -> schemas.ContactDetail:
     fields = body.model_dump(exclude_unset=True)
     with db.writing() as conn:
         current = _get(conn, contact_id)
@@ -69,7 +69,7 @@ def edit_contact(contact_id: schemas.PathId, body: schemas.ContactUpdate) -> sch
             elif current.organization_id is not None:
                 raise schemas.FieldError({"organization_id": schemas.FIELD_MESSAGES["organization_id"]})
         if fields:
-            conn.execute(update(contacts).where(contacts.c.id == contact_id).values(**fields))
+            conn.execute(update(contacts).where(contacts.c.id == contact_id).values(**fields, updated_by=by.id))
         return _detail(conn, contact_id)
 
 

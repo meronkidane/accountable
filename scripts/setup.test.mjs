@@ -1,6 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
-import { LOCKFILE_MARGIN_MS, afterFailedInstall, commandFor, needsInstall, nodeProblem, uvProblem } from "./setup.mjs";
+import { afterAll, afterEach, describe, expect, it } from "vitest";
+
+import {
+  LOCKFILE_MARGIN_MS,
+  afterFailedInstall,
+  commandFor,
+  loadSettings,
+  missingSetting,
+  needsInstall,
+  nodeProblem,
+  uvProblem,
+} from "./setup.mjs";
 
 describe("nodeProblem", () => {
   it("accepts Node 24 and later", () => {
@@ -78,5 +91,57 @@ describe("commandFor", () => {
   it("runs commands directly elsewhere", () => {
     expect(commandFor("npm", ["install"], "darwin")).toEqual(["npm", ["install"]]);
     expect(commandFor("uv", ["sync"], "win32")).toEqual(["uv", ["sync"]]);
+  });
+});
+
+describe("missingSetting", () => {
+  const filled = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_PUBLISHABLE_KEY: "publishable-key" };
+
+  it("is happy when both Supabase settings are there", () => {
+    expect(missingSetting(filled)).toBeNull();
+  });
+
+  it("names a missing SUPABASE_URL and where to find it", () => {
+    const message = missingSetting({ ...filled, SUPABASE_URL: undefined });
+    expect(message).toContain("SUPABASE_URL isn't set");
+    expect(message).toContain("Project URL");
+    expect(message).toContain("Connect");
+  });
+
+  it("names a missing publishable key and where to find it", () => {
+    const message = missingSetting({ ...filled, SUPABASE_PUBLISHABLE_KEY: "" });
+    expect(message).toContain("SUPABASE_PUBLISHABLE_KEY isn't set");
+    expect(message).toContain("API Keys");
+  });
+
+  it("counts a blank value as missing", () => {
+    expect(missingSetting({ ...filled, SUPABASE_URL: "  " })).toContain("SUPABASE_URL");
+  });
+
+  it("doesn't ask for DATABASE_URL, which falls back to a local file", () => {
+    expect(missingSetting({ ...filled, DATABASE_URL: undefined })).toBeNull();
+  });
+});
+
+describe("loadSettings", () => {
+  const folder = mkdtempSync(path.join(tmpdir(), "accountable-settings-"));
+  const names = ["ACCOUNTABLE_SETTING_FROM_FILE", "ACCOUNTABLE_SETTING_ALREADY_SET"];
+
+  afterEach(() => {
+    for (const name of names) delete process.env[name];
+  });
+  afterAll(() => rmSync(folder, { recursive: true, force: true }));
+
+  it("reads a settings file, letting what's already in the environment win", () => {
+    const file = path.join(folder, "settings");
+    writeFileSync(file, names.map((name) => `${name}=from-file`).join("\n"));
+    process.env.ACCOUNTABLE_SETTING_ALREADY_SET = "from-environment";
+    loadSettings(file);
+    expect(process.env.ACCOUNTABLE_SETTING_FROM_FILE).toBe("from-file");
+    expect(process.env.ACCOUNTABLE_SETTING_ALREADY_SET).toBe("from-environment");
+  });
+
+  it("carries on when there's no file", () => {
+    expect(() => loadSettings(path.join(folder, "missing"))).not.toThrow();
   });
 });

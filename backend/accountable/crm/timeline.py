@@ -5,6 +5,7 @@ from typing import Any
 
 from sqlalchemy import ColumnElement, CompoundSelect, Connection, func, literal, or_, select, union_all
 
+from accountable.auth import with_names
 from accountable.crm.rules import STAGE_NAMES
 from accountable.crm.tables import activities, contacts, deals, stage_changes
 
@@ -12,8 +13,11 @@ DEFAULT_LIMIT = 50
 
 # Both joins are spelled out. Left to guess, SQLAlchemy can reach deals through
 # the contact's deals instead of the activity's own deal.
-activities_with_names = activities.outerjoin(contacts, activities.c.contact_id == contacts.c.id).outerjoin(
-    deals, activities.c.deal_id == deals.c.id
+activities_with_names, people = with_names(
+    activities,
+    activities.outerjoin(contacts, activities.c.contact_id == contacts.c.id).outerjoin(
+        deals, activities.c.deal_id == deals.c.id
+    ),
 )
 
 
@@ -33,6 +37,9 @@ def _merged(activity_scope: ColumnElement[bool], change_scope: ColumnElement[boo
             contacts.c.name.label("contact_name"),
             activities.c.deal_id.label("deal_id"),
             deals.c.name.label("deal_name"),
+            activities.c.created_at.label("created_at"),
+            activities.c.updated_at.label("updated_at"),
+            *people,
         )
         .select_from(activities_with_names)
         .where(activity_scope)
@@ -52,6 +59,10 @@ def _merged(activity_scope: ColumnElement[bool], change_scope: ColumnElement[boo
             literal(None).label("contact_name"),
             stage_changes.c.deal_id.label("deal_id"),
             deals.c.name.label("deal_name"),
+            stage_changes.c.created_at.label("created_at"),
+            stage_changes.c.created_at.label("updated_at"),
+            literal(None).label("created_by_name"),
+            literal(None).label("updated_by_name"),
         )
         .select_from(stage_changes.join(deals))
         .where(change_scope)
@@ -77,6 +88,10 @@ def _entry(row: Any) -> dict[str, Any]:
         "follow_up_date": _as_date(row.follow_up_date),
         "follow_up_done": bool(row.follow_up_done),
         "about": about,
+        "created_at": _as_time(row.created_at),
+        "created_by_name": row.created_by_name,
+        "updated_at": _as_time(row.updated_at),
+        "updated_by_name": row.updated_by_name,
     }
 
 

@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { PageHeader } from "../components/PageHeader";
+import { formatDate } from "../lib/dates";
+import type { Recorded } from "./queries";
 
 type HeaderProps = { title: string; chips?: ReactNode; onEdit: () => void; onDelete: () => void };
 
@@ -80,3 +82,29 @@ export function LinkedList({
 }
 
 export const NONE = <span className="text-muted">None</span>;
+
+// Sample data names nobody.
+const SAMPLE_DATA = "Sample data";
+
+/** Who added an activity, as its timeline entry says it. */
+export function addedBy(name: string | null | undefined) {
+  return name ? `Added by ${name}` : SAMPLE_DATA;
+}
+
+/** The quiet lines that end a details panel. Last changed is left out until the record has changed. */
+export function AddedAndChanged({ record }: { record: Recorded }) {
+  const lines = [{ label: "Added", name: record.created_by_name, at: record.created_at }];
+  if (record.updated_at !== record.created_at) {
+    lines.push({ label: "Last changed", name: record.updated_by_name, at: record.updated_at });
+  }
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 text-[13px] leading-[18px] text-muted">
+      {lines.map(({ label, name, at }) => (
+        <div key={label} className="contents">
+          <dt>{label}</dt>
+          <dd className="break-words">{`${name ?? SAMPLE_DATA}, ${formatDate(at)}`}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

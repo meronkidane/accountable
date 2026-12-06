@@ -3,9 +3,10 @@ added later is held to them without anyone remembering to add it here.
 """
 
 import pytest
+from conftest import BAD_SIGN_INS, signed_in
 from fastapi.testclient import TestClient
 
-from accountable import db
+from accountable import auth, db
 from accountable.crm import schemas
 from accountable.crm.routers import dashboard
 from accountable.main import app
@@ -21,6 +22,8 @@ WRITES = [(method, path) for method, path in ROUTES if method in ("POST", "PATCH
 RECORD_ROUTES = [(method, path) for method, path in ROUTES if "{" in path]
 READS = [path for method, path in ROUTES if method == "GET" and "{" not in path]
 TIMELINES = [path for method, path in ROUTES if path.endswith("/timeline")]
+# What a read needs in its address to succeed.
+READ_QUERIES = {"/api/search": {"q": "a"}}
 
 
 def with_id(path: str, value: object) -> str:
@@ -31,7 +34,20 @@ def with_id(path: str, value: object) -> str:
 @pytest.fixture
 def client(api) -> TestClient:
     """Answers the way the real server does, so a crash shows up as a 500 reply."""
+    return TestClient(app, base_url=LOCAL, raise_server_exceptions=False, headers=signed_in())
+
+
+@pytest.fixture
+def signed_out(database) -> TestClient:
     return TestClient(app, base_url=LOCAL, raise_server_exceptions=False)
+
+
+def target(path: str) -> str:
+    return with_id(path, 1) if "{" in path else path
+
+
+def refused(reply) -> bool:
+    return reply.status_code == 401 and reply.json() == {"detail": auth.SIGNED_OUT}
 
 
 def test_the_routes_were_found():
@@ -69,7 +85,7 @@ def test_no_write_crashes_on_a_body_that_isnt_a_record(client, method, path, bod
 @pytest.mark.parametrize("path", READS)
 @pytest.mark.parametrize("origin", OPEN_ORIGINS)
 def test_no_read_lets_another_origin_see_the_reply(client, path, origin):
-    reply = client.get(path, headers={"origin": origin})
+    reply = client.get(path, params=READ_QUERIES.get(path), headers={"origin": origin})
     assert reply.status_code == 200
     assert not [name for name in reply.headers if name.lower().startswith("access-control-")]
 
@@ -110,6 +126,41 @@ def test_a_bad_timeline_page_is_refused(client, make, path, query):
     make.contact()
     make.deal()
     assert client.get(f"{with_id(path, 1)}?{query}").status_code == 422
+
+
+# Signed out: a 401 before anything else is checked.
+
+
+@pytest.mark.parametrize("method, path", ROUTES)
+@pytest.mark.parametrize("headers", BAD_SIGN_INS.values(), ids=BAD_SIGN_INS.keys())
+def test_every_route_refuses_a_request_without_a_valid_sign_in(signed_out, method, path, headers):
+    assert refused(signed_out.request(method, target(path), json={"name": "Planted"}, headers=headers))
+
+
+@pytest.mark.parametrize("method, path", WRITES)
+@pytest.mark.parametrize("body", [b"{", b"[]", b'{"name": ""}', b'{"stage": "nowhere"}'])
+def test_a_bad_body_signed_out_gets_401_not_422(signed_out, method, path, body):
+    reply = signed_out.request(method, target(path), content=body, headers={"content-type": "application/json"})
+    assert refused(reply)
+
+
+@pytest.mark.parametrize("method, path", WRITES)
+@pytest.mark.parametrize("content_type", SIMPLE_TYPES)
+def test_the_wrong_content_type_signed_out_gets_401_not_415(signed_out, method, path, content_type):
+    reply = signed_out.request(method, target(path), content="name=Planted", headers={"content-type": content_type})
+    assert refused(reply)
+
+
+@pytest.mark.parametrize("method, path", RECORD_ROUTES)
+@pytest.mark.parametrize("value", [TOO_BIG, "abc", schemas.MAX_ID])
+def test_a_bad_or_missing_id_signed_out_gets_401_not_422_or_404(signed_out, method, path, value):
+    assert refused(signed_out.request(method, with_id(path, value), json={"stage": "new"}))
+
+
+@pytest.mark.parametrize("method", ["GET", "POST", "PATCH", "DELETE", "OPTIONS"])
+@pytest.mark.parametrize("path", ["/api", "/api/", "/api/nothing-here", "/api/organizations/1/nothing"])
+def test_an_unknown_api_address_signed_out_gets_401_not_404(signed_out, method, path):
+    assert refused(signed_out.request(method, path, json={}))
 
 
 @pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json", "/api/docs", "/api/nothing-here"])

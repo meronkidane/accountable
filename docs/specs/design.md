@@ -20,7 +20,7 @@ Each token has a light and a dark value, and the mode picks which one applies. E
 | Information | `#118AB2` Cerulean, white text | Same (5.30:1 on Panel, 4.13:1 on Page as a focus ring) | Focus rings, stage-change entries, charts |
 | Alert | `#EF476F` Raspberry, white text | Same | Delete buttons, charts |
 | Small chip, Information | `#107FA4`, white text (4.57:1) | Same | Negotiation chips |
-| Small chip, Alert | `#D23E62`, white text (4.56:1) | Same | Late, Overdue and Lost chips |
+| Small chip, Alert | `#D23E62`, white text (4.56:1) | Same (4.61:1 on Panel as text) | Late, Overdue and Lost chips, and as text for errors under a form field or the Sign in button, on Panel (4.56:1 in light mode) |
 | Late tint | `#FDECF1` (Midnight text 10.61:1) | `#3A1421` (Sea Mist text 11.09:1) | Late cards |
 | Won fill | `#073B4C` Midnight, Sea Mist text (8.30:1) | `#CDD8DB` Sea Mist, Midnight text (8.30:1) | Won chips and fills, revenue line, deals-won bars |
 | Won, this month | `#839DA5` | `#6E8A92` (5.71:1 on Panel) | The deals-won bar for the current month |
@@ -78,6 +78,8 @@ Numbers are always in JetBrains Mono, so columns of figures line up. Instrument 
 ## Shapes
 
 - Panels have a 16px radius, cards 10px, inputs and buttons 8px, and chips are fully round.
+- Popups, the record pickers, the top bar's search results and the account menu, use the 10px card radius.
+- The search results panel grows to fit all its results, up to 15 and their 3 group headings, and scrolls only when the window is too short to show them.
 - Panels are white on the page background in light mode and black in dark mode, with no outline and no shadow.
 - There are no gradient fills, and no borders on one edge of a panel. There's no line across the top of the page.
 - Late cards are marked by the chip and tint, never a colored edge.

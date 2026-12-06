@@ -1,9 +1,11 @@
-// Starts one backend and one Vite server for each Playwright worker, all at once.
+// Starts one stand-in for Supabase Auth, one backend and one Vite server for each
+// Playwright worker, all at once. The stand-ins run in this process.
 // Playwright's own webServer list starts them one after another, at about 1.4s each.
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
+import { startStandIn } from "./auth-stand-in.mjs";
 import { ROOT, runSync, start } from "./setup.mjs";
 import { READY, stackFor } from "./test-plan.mjs";
 
@@ -19,17 +21,29 @@ function stopEverything(message) {
   process.exit(1);
 }
 
+async function standInOn(port) {
+  try {
+    return await startStandIn({ port });
+  } catch {
+    return stopEverything(`The stand-in for Supabase couldn't use port ${port}. Is something else using it?`);
+  }
+}
+
 // Servers sharing an empty cache would all try to fill it, so it's filled first.
 if (runSync(process.execPath, [vite, "optimize", "frontend", "--logLevel", "warn"]).status !== 0) {
   stopEverything("Couldn't prepare the frontend for the tests.");
 }
 
-for (let index = 0; index < workers; index += 1) {
-  const stack = stackFor(index, process.env.ACCOUNTABLE_DB);
+// Each backend fetches its stand-in's keys when it starts, so the stand-ins come first.
+const stacks = Array.from({ length: workers }, (_, index) => stackFor(index, process.env.DATABASE_URL));
+const standIns = await Promise.all(stacks.map((stack) => standInOn(stack.authPort)));
+
+stacks.forEach((stack, index) => {
   mkdirSync(path.dirname(stack.database), { recursive: true });
   const env = {
     ...process.env,
-    ACCOUNTABLE_DB: stack.database,
+    DATABASE_URL: stack.databaseUrl,
+    SUPABASE_URL: standIns[index].url,
     ACCOUNTABLE_WEB_PORT: String(stack.webPort),
     ACCOUNTABLE_API_PORT: String(stack.apiPort),
   };
@@ -53,15 +67,17 @@ for (let index = 0; index < workers; index += 1) {
       child: start(process.execPath, [vite, "frontend", "--logLevel", "warn"], { env }),
     },
   );
-}
+});
 
 for (const { child, url } of servers) {
   child.on("exit", () => stopEverything(`The test server for ${url} stopped. Is something else using that port?`));
 }
 
+// Any reply counts: /api/meta answers 401 now that it needs a sign-in.
 async function isUp(url) {
   try {
-    return (await fetch(url)).ok;
+    await fetch(url);
+    return true;
   } catch {
     return false;
   }

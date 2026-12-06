@@ -1,4 +1,4 @@
-// First-run setup, shared by dev, test, seed and empty.
+// First-run setup and settings, shared by dev, start, test, seed and empty.
 // Node built-ins only: on the first run, no npm package is installed yet.
 
 import { spawn, spawnSync } from "node:child_process";
@@ -56,6 +56,46 @@ export function start(name, args, options = {}) {
 export function runSync(name, args, options = {}) {
   const [command, commandArgs] = commandFor(name, args);
   return spawnSync(command, commandArgs, { cwd: ROOT, stdio: "inherit", ...options });
+}
+
+// Where each setting the browser needs lives in Supabase's dashboard.
+const SUPABASE_SETTINGS = {
+  SUPABASE_URL: "the Project URL, under the Connect button at the top of your project in Supabase's dashboard",
+  SUPABASE_PUBLISHABLE_KEY:
+    "the publishable key, under Project Settings, API Keys, in Supabase's dashboard (it starts sb_publishable_)",
+};
+
+/**
+ * Reads .env into the environment, if it's there. A value already in the
+ * environment wins, which is how Render's own settings take effect.
+ */
+export function loadSettings(file = path.join(ROOT, ".env")) {
+  if (existsSync(file)) process.loadEnvFile(file);
+}
+
+/** Names the first Supabase setting that's missing and where to find it, or null if none is. */
+export function missingSetting(env) {
+  const name = Object.keys(SUPABASE_SETTINGS).find((setting) => !env[setting]?.trim());
+  if (!name) return null;
+  return `${name} isn't set. Put it in .env, as .env.example shows. It's ${SUPABASE_SETTINGS[name]}.`;
+}
+
+/** Stops with a plain message when a Supabase setting is missing. */
+export function requireSettings(env = process.env) {
+  const problem = missingSetting(env);
+  if (problem) stop(problem);
+}
+
+/** The SQLAlchemy address of a SQLite file. An absolute path gives four slashes. */
+export function sqliteUrl(file) {
+  return `sqlite:///${path.resolve(file)}`;
+}
+
+/** The file a sqlite:/// address names, or null for anything that isn't a SQLite file. */
+export function sqlitePath(url) {
+  const match = /^sqlite:\/\/\/(.+)$/.exec(url ?? "");
+  if (!match || match[1] === ":memory:") return null;
+  return path.resolve(match[1].split("?")[0]);
 }
 
 function timeOf(file) {

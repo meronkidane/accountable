@@ -1,9 +1,10 @@
 import io
 
 import pytest
+from conftest import sqlite_url
 from sqlalchemy import func, select
 
-from accountable import cli, db
+from accountable import auth, cli, db
 from accountable.crm.tables import activities, contacts, deals, organizations, stage_changes
 
 
@@ -103,7 +104,7 @@ def test_leaves_the_file_and_tables_in_place(with_records, database):
 
 def test_seed_before_the_first_start_builds_the_database(tmp_path, monkeypatch, capsys):
     path = tmp_path / "first.db"
-    monkeypatch.setenv("ACCOUNTABLE_DB", str(path))
+    monkeypatch.setenv("DATABASE_URL", sqlite_url(path))
     db.dispose()
     assert cli.main(["seed"]) == 0
     assert counts()["deals"] == 80
@@ -113,9 +114,49 @@ def test_seed_before_the_first_start_builds_the_database(tmp_path, monkeypatch, 
 
 def test_empty_before_the_first_start_leaves_an_empty_database(tmp_path, monkeypatch):
     path = tmp_path / "first.db"
-    monkeypatch.setenv("ACCOUNTABLE_DB", str(path))
+    monkeypatch.setenv("DATABASE_URL", sqlite_url(path))
     db.dispose()
     assert cli.main(["empty"]) == 0
     assert path.exists()
     assert counts() == EMPTY
     db.dispose()
+
+
+@pytest.mark.parametrize("command", ["seed", "empty"])
+@pytest.mark.parametrize(
+    "setting",
+    [
+        "postgresql://postgres.abcd:secret@aws-0-eu-west-1.pooler.supabase.com:5432/postgres",
+        "postgres://someone@db.invalid/accountable",
+        "sqlite://",
+        "sqlite:///:memory:",
+    ],
+)
+def test_refuses_anything_but_a_local_sqlite_file_before_asking(with_records, monkeypatch, capsys, command, setting):
+    before = counts()
+
+    def no_question(*_args):
+        raise AssertionError("asked a question")
+
+    def no_database(*_args, **_options):
+        raise AssertionError("touched the database")
+
+    monkeypatch.setattr("builtins.input", no_question)
+    with monkeypatch.context() as patch:
+        patch.setenv("DATABASE_URL", setting)
+        patch.setattr(db, "prepare_database", no_database)
+        patch.setattr(db, "engine", no_database)
+        assert cli.main([command, "--yes"]) == 1
+    assert capsys.readouterr().out.strip() == (
+        "This would wipe the shared data, so it won't run. Point DATABASE_URL at a local SQLite file to use it."
+    )
+    db.dispose()
+    assert counts() == before
+
+
+def test_the_wipe_leaves_the_people_alone(api, monkeypatch):
+    api.post("/api/organizations", json={"name": "Acme"})
+    cli.main(["seed", "--yes"])
+    with db.reading() as conn:
+        assert conn.execute(select(func.count()).select_from(auth.users)).scalar_one() == 1
+        assert conn.execute(select(organizations.c.created_by).distinct()).scalars().all() == [None]

@@ -28,6 +28,14 @@ export type Meta = {
 export type LinkedContact = { id: number; name: string; job_title: string | null; status: Status };
 export type LinkedDeal = { id: number; name: string; stage: Stage; value: number; close_date: string };
 
+/** Who added a record and who last changed it, and when. A null name is sample data. */
+export type Recorded = {
+  created_at: string;
+  created_by_name: string | null;
+  updated_at: string;
+  updated_by_name: string | null;
+};
+
 export type Organization = {
   id: number;
   name: string;
@@ -41,7 +49,7 @@ export type OrganizationRow = Organization & {
   open_value: number;
   last_activity: string | null;
 };
-export type OrganizationDetail = Organization & { contacts: LinkedContact[]; deals: LinkedDeal[] };
+export type OrganizationDetail = Organization & Recorded & { contacts: LinkedContact[]; deals: LinkedDeal[] };
 
 export type Contact = {
   id: number;
@@ -54,7 +62,7 @@ export type Contact = {
   status: Status;
 };
 export type ContactRow = Contact & { last_activity: string | null };
-export type ContactDetail = Contact & { deals: LinkedDeal[] };
+export type ContactDetail = Contact & Recorded & { deals: LinkedDeal[] };
 
 export type Deal = {
   id: number;
@@ -70,6 +78,7 @@ export type Deal = {
   close_date: string;
   position: number;
 };
+export type DealDetail = Deal & Recorded;
 export type MoveResult = { deal: Deal; changes: { close_date: string | null; new_customer: string | null } };
 
 export type About = { kind: "contact" | "deal"; id: number; name: string };
@@ -82,6 +91,8 @@ export type TimelineEntry = {
   follow_up_date: string | null;
   follow_up_done: boolean;
   about: About;
+  /** Who added an activity, null for sample data. Stage changes name nobody. */
+  created_by_name?: string | null;
 };
 export type Timeline = { entries: TimelineEntry[]; total: number };
 
@@ -151,7 +162,7 @@ export function useDeals() {
 }
 
 export function useDeal(id: number) {
-  return useQuery({ queryKey: ["deals", id], queryFn: () => api<Deal>(`/deals/${id}`) });
+  return useQuery({ queryKey: ["deals", id], queryFn: () => api<DealDetail>(`/deals/${id}`) });
 }
 
 export function useDashboard() {

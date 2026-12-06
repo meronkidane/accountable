@@ -1,7 +1,8 @@
 """Fills a database to the Q1 limits: 1,000 contacts, 500 deals, 5,000 activities.
 
-Run on its own, it replaces everything in the ACCOUNTABLE_DB database, for the
-end-to-end stress tests. It refuses to touch the real data folder.
+Run on its own, it replaces everything in the DATABASE_URL database, for the
+end-to-end stress tests. It refuses anything but a SQLite file outside the real
+data folder.
 """
 
 import os
@@ -78,6 +79,7 @@ def fill(conn: Connection, today: date) -> None:
             },
             today=today,
             now=now,
+            by=None,
         )
         path = [
             step
@@ -85,7 +87,7 @@ def fill(conn: Connection, today: date) -> None:
             if stage not in rules.OPEN_STAGES or rules.OPEN_STAGES.index(step) <= rules.OPEN_STAGES.index(stage)
         ]
         for step in [*path, stage]:
-            rules.change_stage(conn, deal_id, step, today=close if step == stage else today, now=now)
+            rules.change_stage(conn, deal_id, step, today=close if step == stage else today, now=now, by=None)
         deal_ids.append(deal_id)
 
     rows = []
@@ -109,8 +111,11 @@ def fill(conn: Connection, today: date) -> None:
 def main() -> int:
     from accountable import cli, db
 
+    if "DATABASE_URL" not in os.environ or not db.is_local_sqlite():
+        print("Refusing to fill a database that isn't a local SQLite file.", file=sys.stderr)
+        return 2
     path = db.database_path()
-    if "ACCOUNTABLE_DB" not in os.environ or path.is_relative_to((db.ROOT / "data").resolve()):
+    if path.is_relative_to((db.ROOT / "data").resolve()):
         print(f"Refusing to fill {path}.", file=sys.stderr)
         return 2
     db.prepare_database(lambda _conn: None)

@@ -1,12 +1,18 @@
+import io
+import re
 from datetime import date, datetime
 
 import pytest
-from alembic import op
+import sqlalchemy as sa
+from alembic import command, op
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
+from conftest import sqlite_url
 from sqlalchemy import column, delete, insert, inspect, select, table
+from sqlalchemy.dialects import sqlite
 
 from accountable import db
+from accountable.auth import users
 from accountable.crm.tables import activities, contacts, deals, organizations, stage_changes
 
 
@@ -33,7 +39,10 @@ def declared() -> dict:
     result = {}
     for name, declared_table in db.metadata.tables.items():
         result[name] = {
-            "columns": {column.name: (str(column.type), column.nullable) for column in declared_table.columns},
+            "columns": {
+                column.name: (column.type.compile(dialect=sqlite.dialect()), column.nullable)
+                for column in declared_table.columns
+            },
             "indexes": {index.name: tuple(column.name for column in index.columns) for index in declared_table.indexes},
             "checks": {
                 constraint.name: str(constraint.sqltext)
@@ -79,6 +88,9 @@ def test_the_spec_indexes_exist(database):
     assert ("follow_up_date",) in indexes["activities"]
     assert ("deal_id",) in indexes["stage_changes"]
     assert ("changed_at",) in indexes["stage_changes"]
+    for record in ("organizations", "contacts", "deals", "activities"):
+        assert ("created_by",) in indexes[record]
+        assert ("updated_by",) in indexes[record]
 
 
 def test_the_check_constraint_matches(database):
@@ -100,21 +112,34 @@ def built_tables() -> dict[str, str]:
         return {row.name: row.sql for row in rows}
 
 
-def test_every_table_is_set_never_to_reuse_an_id(database):
+def test_users_is_built_from_the_migrations(database):
+    assert set(live()["users"]["columns"]) == {"id", "email", "display_name"}
+
+
+def test_every_table_with_a_numbered_id_is_set_never_to_reuse_one(database):
     built = built_tables()
-    for name, declared_table in db.metadata.tables.items():
-        assert declared_table.dialect_options["sqlite"]["autoincrement"] is True, name
+    numbered = [name for name in db.metadata.tables if name != users.name]
+    assert len(numbered) == 5
+    for name in numbered:
+        assert db.metadata.tables[name].dialect_options["sqlite"]["autoincrement"] is True, name
         assert "AUTOINCREMENT" in built[name], name
 
 
 RECORDS = (organizations, contacts, deals, activities, stage_changes)
 WHEN = datetime(2026, 10, 31, 12, 0)
+ADDED_LATER = {"created_by", "updated_by"}
 
 
 def everything() -> dict[str, list[tuple]]:
+    """Every row, in the columns a database from before 0003 has too."""
     with db.reading() as conn:
         return {
-            record.name: [tuple(row) for row in conn.execute(select(record).order_by(record.c.id))]
+            record.name: [
+                tuple(row)
+                for row in conn.execute(
+                    select(*[each for each in record.c if each.name not in ADDED_LATER]).order_by(record.c.id)
+                )
+            ]
             for record in RECORDS
         }
 
@@ -127,7 +152,7 @@ def nothing(_conn) -> None:
 def older_database(tmp_path, monkeypatch):
     """A database from before ids were kept, with every kind of link in it."""
     path = tmp_path / "older.db"
-    monkeypatch.setenv("ACCOUNTABLE_DB", str(path))
+    monkeypatch.setenv("DATABASE_URL", sqlite_url(path))
     db.dispose()
     db._upgrade(path, "0001")
     with db.writing() as conn:
@@ -251,3 +276,90 @@ def test_an_upgrade_that_stops_partway_changes_nothing(older_database, monkeypat
     db.prepare_database(nothing)
     assert everything() == before
     assert "AUTOINCREMENT" in built_tables()["stage_changes"]
+
+
+# What Postgres is sent, written out without a database. The tests never run on
+# Postgres, so this is what catches its types and row level security.
+
+
+def rendered(dialect: str, revisions: str, *, big_id: sa.types.TypeEngine | None = None) -> str:
+    config = db.migration_config()
+    config.output_buffer = io.StringIO()
+    config.attributes["dialect_name"] = dialect
+    with pytest.MonkeyPatch.context() as patch:
+        if big_id is not None:
+            patch.setattr(db, "BigId", big_id)
+        command.upgrade(config, revisions, sql=True)
+    return config.output_buffer.getvalue()
+
+
+@pytest.fixture(scope="module")
+def postgres_sql() -> str:
+    return rendered("postgresql", "head")
+
+
+def created_columns(sql: str) -> dict[str, dict[str, str]]:
+    """Each table's columns and their types, from its CREATE TABLE."""
+    tables = {}
+    for name, body in re.findall(r"CREATE TABLE (\w+) \((.*?)\n\);", sql, re.DOTALL):
+        lines = [line.strip() for line in body.splitlines() if line.strip()]
+        tables[name] = {
+            parts[0]: parts[1].rstrip(",") for parts in (line.split() for line in lines) if parts[0] != "CONSTRAINT"
+        }
+    return tables
+
+
+def test_on_postgres_every_id_value_position_and_link_is_64_bit(postgres_sql):
+    built = created_columns(postgres_sql)
+    assert set(built) == {"alembic_version", *db.metadata.tables}
+    numbers = {
+        (name, each): kind
+        for name, columns in built.items()
+        for each, kind in columns.items()
+        if kind in ("INTEGER", "SERIAL", "BIGINT", "BIGSERIAL")
+    }
+    for (name, each), kind in numbers.items():
+        expected = "INTEGER" if each == "probability" else "BIGSERIAL" if each == "id" else "BIGINT"
+        assert kind == expected, f"{name}.{each}"
+    assert {each for _name, each in numbers} == {
+        "id",
+        "organization_id",
+        "main_contact_id",
+        "contact_id",
+        "deal_id",
+        "value",
+        "probability",
+        "position",
+    }
+
+
+def test_on_postgres_who_added_and_changed_a_record_point_at_users(postgres_sql):
+    for record in ("organizations", "contacts", "deals", "activities"):
+        for each in ("created_by", "updated_by"):
+            assert f"ALTER TABLE {record} ADD COLUMN {each} TEXT;" in postgres_sql
+            assert f"FOREIGN KEY({each}) REFERENCES users (id)" in postgres_sql
+            assert f"CREATE INDEX ix_{record}_{each} ON {record} ({each});" in postgres_sql
+
+
+def test_on_postgres_the_check_constraint_is_kept(postgres_sql):
+    assert "CONSTRAINT ck_activities_one_parent CHECK ((contact_id IS NULL) != (deal_id IS NULL))" in postgres_sql
+
+
+def test_on_postgres_every_table_has_row_level_security(postgres_sql):
+    for name in ["alembic_version", *db.metadata.tables]:
+        assert f'ALTER TABLE "{name}" ENABLE ROW LEVEL SECURITY;' in postgres_sql, name
+
+
+def test_on_postgres_0002_does_nothing():
+    statements = [
+        line for line in rendered("postgresql", "0001:0002").splitlines() if line and not line.startswith("--")
+    ]
+    assert statements == [
+        "BEGIN;",
+        "UPDATE alembic_version SET version_num='0002' WHERE alembic_version.version_num = '0001';",
+        "COMMIT;",
+    ]
+
+
+def test_0001_renders_the_same_sqlite_sql_as_before_ids_were_64_bit():
+    assert rendered("sqlite", "0001") == rendered("sqlite", "0001", big_id=sa.Integer())

@@ -6,7 +6,7 @@
 //
 // With --quick, only the first stage runs. npm run check:quick uses that.
 //
-// The database path is chosen here, once, because Playwright reads its config again
+// The database is chosen here, once, because Playwright reads its config again
 // in every worker: a path made there would differ between the servers and the resets.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
@@ -15,7 +15,7 @@ import { availableParallelism, tmpdir, totalmem } from "node:os";
 import path from "node:path";
 
 import { ROOT, setup, start } from "./setup.mjs";
-import { chooseWorkers } from "./test-plan.mjs";
+import { chooseWorkers, testEnv } from "./test-plan.mjs";
 import { readPlaywright, readPytest, readVitest, summarize } from "./test-report.mjs";
 
 setup();
@@ -39,9 +39,10 @@ const folder = mkdtempSync(path.join(tmpdir(), "accountable-test-"));
 const report = (name) => path.join(folder, name);
 const text = (file) => readFileSync(report(file), "utf8");
 
+// Whatever is in the shell can't reach a test: testEnv swaps the real settings for test
+// ones. Nothing here reads .env.
 const env = {
-  ...process.env,
-  ACCOUNTABLE_DB: report("test.db"),
+  ...testEnv(process.env, report("test.db")),
   // Kept between runs to save filling it each time, and apart from the cache npm run dev uses.
   ACCOUNTABLE_VITE_CACHE: path.join(ROOT, "node_modules", ".vite-test"),
 };

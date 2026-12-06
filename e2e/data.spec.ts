@@ -7,6 +7,7 @@ import {
   dataCommand,
   dropAbove,
   makeCopyFolder,
+  moveSaved,
   startCopy,
   type AppCopy,
 } from "./helpers";
@@ -46,11 +47,12 @@ test("changes survive a restart, including a card's place on the board", async (
   })();
   const [first, second, third] = order as string[];
 
+  const saved = moveSaved(page);
   await dropAbove(page, third, first);
   await expect
     .poll(() => cardOrder(page, "negotiation"))
     .toEqual([third, first, second, ...(order.slice(3) as string[])]);
-  await page.waitForLoadState("networkidle");
+  await saved;
 
   await request.post(`${COPY_API}/organizations`, { data: { name: "Survives Restart Ltd" } });
 

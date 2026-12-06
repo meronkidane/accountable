@@ -1,7 +1,9 @@
-// npm run seed and npm run empty: setup, then cli.py with the keyboard attached.
+// npm run seed and npm run empty: settings, setup, then cli.py with the keyboard attached.
+// The settings come first, so cli.py's refusal sees the real DATABASE_URL.
 
-import { runSync, setup } from "./setup.mjs";
+import { loadSettings, runSync, setup } from "./setup.mjs";
 
+loadSettings();
 setup();
 
 const command = ["run", "--no-sync", "python", "-m", "accountable.cli", ...process.argv.slice(2)];

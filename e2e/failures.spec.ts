@@ -46,6 +46,19 @@ type Screen = {
 };
 type Ids = { deal: number; contact: number; organization: number };
 
+/** Counts the page's POSTs to this API address, and the replies to them. */
+function countSaves(page: Page, pathname: string) {
+  const counts = { sent: 0, answered: 0 };
+  const isSave = (url: string, method: string) => method === "POST" && new URL(url).pathname === pathname;
+  page.on("request", (request) => {
+    if (isSave(request.url(), request.method())) counts.sent += 1;
+  });
+  page.on("response", (reply) => {
+    if (isSave(reply.url(), reply.request().method())) counts.answered += 1;
+  });
+  return counts;
+}
+
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name });
 
 const SCREENS: Screen[] = [
@@ -558,10 +571,13 @@ test.describe("pressing twice", () => {
     await page.getByRole("button", { name: "Add organization" }).first().click();
     const form = page.getByRole("dialog");
     await form.getByLabel("Name").fill("Only once");
+    const saves = countSaves(page, "/api/organizations");
     await form.getByRole("button", { name: "Save organization" }).dblclick();
     await expect(form).toHaveCount(0);
 
-    await page.waitForLoadState("networkidle");
+    // A second save would have gone with the second click, so by now it would have been sent.
+    await expect.poll(() => saves.answered).toBe(1);
+    expect(saves.sent).toBe(1);
     const rows = await (await request.get("/api/organizations")).json();
     expect(rows.filter((row: { name: string }) => row.name === "Only once")).toHaveLength(1);
   });
@@ -572,10 +588,12 @@ test.describe("pressing twice", () => {
     await page.getByRole("button", { name: "Log activity" }).click();
     const form = page.getByRole("dialog", { name: "Log activity" });
     await form.getByLabel("Description").fill("Only once");
+    const saves = countSaves(page, "/api/activities");
     await form.getByRole("button", { name: "Save activity" }).dblclick();
     await expect(form).toHaveCount(0);
 
-    await page.waitForLoadState("networkidle");
+    await expect.poll(() => saves.answered).toBe(1);
+    expect(saves.sent).toBe(1);
     const timeline = await (await request.get(`/api/deals/${deal.id}/timeline`)).json();
     expect(timeline.total).toBe(1);
   });

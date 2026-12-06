@@ -1,0 +1,26 @@
+# Accountable on Render: one free web service, where FastAPI serves the built frontend and the API.
+# The three settings have no values here. Render asks for them when the Blueprint is first set up.
+services:
+  - type: web
+    name: accountable
+    runtime: python
+    plan: free
+    # Render adds uv to a Python service because uv.lock is at the root, and node and npm come with every runtime.
+    # LEFTHOOK=0 skips installing the git hooks, which only matter on a developer's computer.
+    buildCommand: uv sync --frozen --no-dev && LEFTHOOK=0 npm ci && npm run build
+    # Runs the migrations, then serves on Render's PORT. A failed migration stops the start,
+    # so Render keeps the last version running.
+    startCommand: npm start
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.16
+      - key: NODE_VERSION
+        value: "26"
+      # Supabase's session pooler address, not the direct one, which Render's free plan can't reach.
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false

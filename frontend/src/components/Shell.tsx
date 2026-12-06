@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import { NavLink, Outlet } from "react-router";
 import { Toaster } from "sonner";
 
 import { formatDate } from "../lib/dates";
 import { useToday } from "../lib/useToday";
+import { AccountMenu } from "./AccountMenu";
 import { ConnectionMessage } from "./ConnectionMessage";
 import { Icon, type IconName } from "./Icon";
-import { ThemeToggle } from "./ThemeToggle";
 
 const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Dashboard", icon: "dashboard" },
@@ -15,7 +16,8 @@ const SECTIONS: { to: string; label: string; icon: IconName }[] = [
   { to: "/pipeline", label: "Pipeline", icon: "pipeline" },
 ];
 
-export function Shell() {
+/** The frame around every page. search fills the top bar's search slot, so this folder needs nothing from crm/. */
+export function Shell({ search }: { search?: ReactNode }) {
   const today = useToday();
   return (
     <div className="flex min-h-screen flex-col">
@@ -39,8 +41,9 @@ export function Shell() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          {search}
           <span className="num text-[13px] text-muted">{formatDate(today)}</span>
-          <ThemeToggle />
+          <AccountMenu />
         </div>
       </header>
       <ConnectionMessage />

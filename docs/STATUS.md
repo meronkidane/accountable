@@ -132,7 +132,7 @@ A review of `dark-mode` against `main` using `docs/REVIEW.md` found no Important
 
 ## Running Accountable
 
-This runs on your own computer, and nothing you enter leaves it.
+Accountable is shared on the web. Its data and its sign-ins live in Supabase, and the app itself runs on Render. You can also run it on your own computer, either against the shared data in Supabase or on a local copy that touches nothing shared.
 
 ### Install two things, once
 
@@ -140,6 +140,26 @@ This runs on your own computer, and nothing you enter leaves it.
 2. **uv**: follow the steps at <https://docs.astral.sh/uv/getting-started/installation/>.
 
 You'll also need Google Chrome, which is the one browser Accountable is tested with.
+
+### Set up Supabase, once
+
+Accountable needs a Supabase project. The free plan is enough. Create one at <https://supabase.com>, and keep the database password you choose, because it goes in `DATABASE_URL`.
+
+Then, in the project's dashboard:
+
+1. **Turn off sign-ups.** Under Authentication, Sign In / Providers, turn off "Allow new users to sign up", and leave "Allow anonymous sign-ins" off. This step matters: the publishable key is in every browser, so with sign-ups on, anyone could make themselves an account and read everything.
+2. **Use the asymmetric signing keys.** Under Project Settings, JWT Keys, the current key must be an asymmetric one (ECC P-256), not the legacy shared secret. New projects already have this. On an older project, migrate the JWT secret and rotate to the new key there. Accountable checks each sign-in against the keys Supabase publishes, and if there are none, `npm start` stops and says so.
+3. **Add the people.** Under Authentication, Users, choose Add user, then Create new user, with their email and a password, and tick Auto Confirm User. Give them a display name if you want one shown: anyone without one shows by their email. Tell them their password yourself, as Accountable has no password reset. To remove someone, delete them there. They keep their name on what they added, and can keep working for up to an hour, until their sign-in runs out.
+
+### Fill in `.env`, once
+
+Copy `.env.example` to `.env` in this folder, and fill in its three values from the dashboard. `.env` is ignored by git, so the values never reach the repo.
+
+- `SUPABASE_URL`: the Project URL, under the Connect button at the top of your project. It looks like `https://abcdefgh.supabase.co`.
+- `SUPABASE_PUBLISHABLE_KEY`: the publishable key, under Project Settings, API Keys. It starts `sb_publishable_`. It's the only key the browser ever holds. Never use the secret key.
+- `DATABASE_URL`: under the Connect button, the **Session pooler** connection string, with `[YOUR-PASSWORD]` replaced by the database password. It looks like `postgresql://postgres.abcdefgh:PASSWORD@aws-0-us-east-1.pooler.supabase.com:5432/postgres`. Don't use the direct connection, which is IPv6 only, so Render's free plan can't reach it, or the transaction pooler on port 6543, which breaks the prepared statements Accountable's database driver uses.
+
+If `DATABASE_URL` is left out, Accountable uses a local file, `data/accountable.db`, instead of Supabase. If either Supabase setting is missing, `npm run dev`, `npm run build` and `npm start` stop and say which one, and where to find it.
 
 ### Start it
 
@@ -149,23 +169,56 @@ Open a terminal in this folder and run:
 npm run dev
 ```
 
-The first time, this downloads what Accountable needs, so it takes a few minutes and needs an internet connection. After that it starts in seconds and works with no connection at all. When it's ready it prints an address:
+The first time, this downloads what Accountable needs, so it takes a few minutes. When it's ready it prints an address:
 
 ```
 Accountable is running at http://localhost:5173
 ```
 
-Open that address in Chrome. Keep the terminal window open while you use Accountable.
+Open that address in Chrome and sign in. Keep the terminal window open while you use Accountable. It needs an internet connection, to reach Supabase.
+
+`npm run dev` works on the shared data in `DATABASE_URL`, so whatever you try there changes the team's real records. The first start against a new Supabase project builds its tables and fills them with the sample data.
 
 If it says a port is in use, Accountable is probably already running in another window.
+
+### Try things without touching the shared data
+
+```
+npm run dev:local
+```
+
+This starts Accountable on the local file `data/accountable.db`, with a stand-in for Supabase's sign-in on this computer. It needs no `.env` and no internet connection. Sign in with the test account it prints:
+
+- Email: `test@accountable.example`
+- Password: `accountable-local`
+
+That account works only with the local stand-in, never with Supabase. The ui-check subagent uses this too.
 
 ### Stop it
 
 Click on the terminal window and press Ctrl+C.
 
+### Run the built app, as Render does
+
+```
+npm run build
+npm start
+```
+
+`npm run build` builds the frontend into `frontend/dist`, reading `.env` for the two Supabase settings. It warns that one chunk is over 500kB, which is expected and doesn't fail the build. `npm start` runs the migrations, then serves the built app and the API together at <http://localhost:8765>, signed in against Supabase.
+
+### Deploy to Render
+
+1. Push the branch to GitHub.
+2. In Render's dashboard, choose New, then Blueprint, and pick the repository. Render reads `render.yaml`: one free web service called `accountable`, which installs the Python and npm packages, runs `npm run build`, and starts with `npm start`.
+3. Render asks for the three settings, `DATABASE_URL`, `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`, because `render.yaml` names them without values. Enter the same values as in `.env`. They can be changed later under the service's Environment.
+4. When the deploy finishes, open the service's `onrender.com` address and sign in.
+
+Each later push to the branch Render follows deploys again. A failed migration stops the new version starting, and Render keeps the last one running. On the free plan the service stops after a quiet spell, and the next visit waits up to about a minute while it starts. Supabase's free plan pauses a project unused for a week, until it's restored in Supabase's dashboard.
+
 ### Start again from the sample data, or start with your own
 
-Accountable comes with made-up sample data so you can look around.
+These work only on a local database. They refuse to touch Supabase, so nobody can wipe the shared data by accident.
 
 - `npm run seed` replaces everything with fresh sample data.
 - `npm run empty` removes everything, so you can type in your own records.
@@ -174,7 +227,7 @@ Both tell you what will be lost and only go ahead if you type `yes`. Both are sa
 
 ### Back up your data
 
-Everything lives in one file, `data/accountable.db`. Copy that file somewhere safe to back it up. There's no undo, and nothing is backed up for you, so if the file is lost or this folder is deleted, your records go with it.
+Supabase's free plan keeps no backup you can restore, and Accountable has no export, so a delete in the shared data can't be undone. A local database lives in one file, `data/accountable.db`: copy that file somewhere safe to back it up.
 
 ### Not yet proven
 
@@ -182,7 +235,7 @@ Accountable has only been run on a Mac. It's built to work the same on Windows a
 
 ## Running the tests
 
-`npm test` runs the type check and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases, so it never touches your data.
+`npm test` runs the type check and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases and its own stand-ins for Supabase's sign-in, and never reads `.env`, so it never touches your data or reaches Supabase.
 
 The end-to-end tests run side by side, using a number of workers chosen from your computer's cores and memory, so a smaller computer runs fewer at once and takes longer. To set the number yourself, for example while the computer is busy, run `ACCOUNTABLE_TEST_WORKERS=2 npm test`. The speed tests always run last and alone, so their timings are fair.
 
@@ -233,3 +286,21 @@ Two project subagents in `.claude/agents/`, both on Sonnet, so a different model
 - **ui-check's limits:** its tools are Read, Grep, Glob and the Playwright tools that look, with none that type, drag, upload or run code. Its instructions keep it from saving, deleting, ticking follow-ups, moving cards, pressing Enter or Space, sending requests or writing storage from page scripts, and opening anything but the local app. It has no hook, so those rules rest on its instructions and its tool list.
 
 Still to do: try each one, as Week 1 Day 5 asks. Run ui-check on the Dashboard and the Pipeline with the app running, and the reviewer on the commit "Deploy: harness improved".
+
+## Sign-in, search and a user menu
+
+The `multi-user` change, built to `docs/changes/multi-user/plan.md`. A small team now shares one Accountable on the web: everyone signs in with Supabase Auth, works on the same data in Postgres on Supabase, and sees who added and last changed each record. A search box in the top bar finds organizations, contacts and deals by name, and a menu under your initials holds the theme, now Light, Dark or System, and Sign out. The sun and moon button is gone. [How to run it](#running-accountable) is above.
+
+- **Phase 1, sign-in and the database:** built. `DATABASE_URL` replaces `ACCOUNTABLE_DB` everywhere. The backend checks the sign-in token on every `/api` request in `backend/accountable/auth.py`, before anything else, and every record and activity records who added and last changed it, through migration `0003_people`. Ids, values and positions are 64-bit on Postgres, and every table has row level security on. The browser signs in through `frontend/src/lib/auth.ts`. `npm run dev:local`, `npm run build`, `npm start`, `render.yaml` and `.env.example` are new, and the tests sign in through a stand-in for Supabase Auth, `scripts/auth-stand-in.mjs`, so they never reach Supabase.
+- **By hand against a real Supabase project:** signing in and saving data were checked with `npm run build` and `npm start`. This was the first time anything ran on Postgres.
+- **Phase 2, search:** built: `GET /api/search` and `frontend/src/crm/Search.tsx`. At the limits it's checked in `backend/tests/test_limits.py` and `e2e/stress.spec.ts`.
+- **Phase 3, the user menu:** built: `frontend/src/components/AccountMenu.tsx`, and System in `frontend/src/lib/theme.ts` and the inline script, following the device from the moment the page loads.
+- **The spec** was corrected to match what was built, including how a removed person's sign-in ends, a renamed person's name, the signing keys being unreachable, refused storage, the test harness, `render.yaml` and the libraries.
+- **New packages:** `psycopg[binary]`, `PyJWT[crypto]` and `@supabase/auth-js`. The plan makes the case for each.
+
+### Still to do
+
+1. **Deploy to Render by hand**, following [Deploy to Render](#deploy-to-render), and sign in at its `onrender.com` address as two people. Nothing has run on Render yet.
+2. **Whether Render's `.venv` survives from build to start.** `scripts/start.mjs` runs `uv run --no-sync`, which expects the build's `uv sync` to have left `.venv` in place. If the first deploy can't find uvicorn or the packages, drop `--no-sync` from `scripts/start.mjs`, so the start syncs them itself.
+3. **The rest of the by-hand check:** signing in as a second person in another browser, the success criteria by hand, and ui-check on `npm run dev:local`, signed in and out, in Light, Dark and System, at 1440 by 900 and 1280 by 720.
+4. **Review**, then `docs/IMPROVE.md` before the merge.

@@ -11,6 +11,7 @@ import { useToday } from "../lib/useToday";
 import { DeleteActivity } from "./forms/DeleteDialogs";
 import { EditActivity, LogActivity } from "./forms/ActivityForm";
 import { useTickFollowUp, useTimeline, type About, type RecordKind, type TimelineEntry } from "./queries";
+import { addedBy } from "./RecordLayout";
 
 const TYPE_STYLES = {
   call: { label: "Call", fill: "bg-sea-green text-midnight" },
@@ -64,6 +65,9 @@ function Entry({ entry, today, onEdit, onDelete }: EntryProps) {
       <EntryIcon entry={entry} />
       <div className="min-w-0 flex-1">
         <p className="font-medium whitespace-pre-wrap">{entry.description}</p>
+        {entry.kind === "activity" && (
+          <p className="text-[13px] leading-[18px] text-muted">{addedBy(entry.created_by_name)}</p>
+        )}
         <p className="flex flex-wrap items-center gap-x-3 text-[13px] leading-[18px] text-muted">
           <span>{style.label}</span>
           <span className="num text-[12px]">{formatDateTime(entry.at)}</span>

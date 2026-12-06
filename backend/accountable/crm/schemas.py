@@ -155,6 +155,15 @@ UtcTime = Annotated[datetime, PlainSerializer(_with_z, return_type=str)]
 NotNull = AfterValidator(_not_null)
 
 
+class Tracked(BaseModel):
+    """When a record was added and last changed, and the names of who did it: null for sample data."""
+
+    created_at: UtcTime
+    created_by_name: str | None
+    updated_at: UtcTime
+    updated_by_name: str | None
+
+
 class Request(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
@@ -187,7 +196,7 @@ class OrganizationUpdate(Request):
     notes: OptionalText = None
 
 
-class Organization(BaseModel):
+class Organization(Tracked):
     id: int
     name: str
     website: str | None
@@ -248,7 +257,7 @@ class ContactUpdate(Request):
     status: Annotated[Status | None, NotNull] = None
 
 
-class Contact(BaseModel):
+class Contact(Tracked):
     id: int
     name: str
     email: str | None
@@ -300,7 +309,7 @@ class DealMove(Request):
     before_deal_id: Id | None = None
 
 
-class Deal(BaseModel):
+class Deal(Tracked):
     id: int
     name: str
     organization_id: int | None
@@ -353,7 +362,7 @@ class ActivityUpdate(Request):
     follow_up_done: Annotated[StrictBool | None, NotNull] = None
 
 
-class Activity(BaseModel):
+class Activity(Tracked):
     id: int
     type: str
     contact_id: int | None
@@ -370,7 +379,9 @@ class About(BaseModel):
     name: str
 
 
-class TimelineEntry(BaseModel):
+class TimelineEntry(Tracked):
+    """A stage change names nobody, because who moved a deal isn't recorded."""
+
     kind: Literal["activity", "stage_change"]
     id: int
     at: UtcTime

@@ -82,6 +82,9 @@ Say if you want any of these changed.
 - Search shows up to 5 of each kind of record, and finds names only. The tables' search boxes still match every text column.
 - Record pages show who last changed a record as well as who added it, and leave out the second line if nothing has changed since.
 - Someone removed from Supabase keeps their name on what they added.
+- Someone removed in Supabase can keep working until their sign-in token runs out, up to an hour, and a changed display name shows from their next renewal or sign-in. The backend checks each token's signature against Supabase's published keys rather than asking Supabase about every request, which would slow every request and fail whenever Supabase was slow.
+- If Supabase's signing keys can't be fetched while answering a request, the reply is an error, not a request to sign in again, so a network problem never signs anyone out.
+- A browser that refuses storage can still sign in, but only for that tab until it's reloaded.
 - When two people change the same record, the last save wins, with no warning.
 - What's Midnight in light mode becomes Sea Mist in dark mode: Won's fills and chips, the revenue line and the deals-won bars, with Midnight text on the Sea Mist fills. Every other stage keeps its exact brand color in both modes.
 

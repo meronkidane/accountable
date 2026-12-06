@@ -15,6 +15,7 @@ function activity(id: number, extra: Partial<TimelineEntry> = {}): TimelineEntry
     follow_up_date: null,
     follow_up_done: false,
     about: { kind: "deal", id: 7, name: "Annual support" },
+    created_by_name: "Dana Reyes",
     ...extra,
   };
 }
@@ -52,6 +53,22 @@ async function entryNamed(text: string) {
 }
 
 describe("an entry", () => {
+  it("says who added an activity", async () => {
+    show({ [FIRST_PAGE]: reply([activity(1)]) });
+    expect(within(await entryNamed("Activity 1")).getByText("Added by Dana Reyes")).toBeTruthy();
+  });
+
+  it("says an activity from the sample data is sample data", async () => {
+    show({ [FIRST_PAGE]: reply([activity(1, { created_by_name: null })]) });
+    expect(within(await entryNamed("Activity 1")).getByText("Sample data")).toBeTruthy();
+  });
+
+  it("names nobody on a stage change", async () => {
+    show({ [FIRST_PAGE]: reply([STAGE_CHANGE]) });
+    const entry = within(await entryNamed("Moved from Proposal to Negotiation"));
+    expect(entry.queryByText(/Added by|Sample data/)).toBeNull();
+  });
+
   it("shows its type, time, description and link", async () => {
     show({ [FIRST_PAGE]: reply([activity(1)]) });
     const entry = within(await entryNamed("Activity 1"));

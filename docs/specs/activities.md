@@ -18,4 +18,4 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 
 ## Timelines in the API
 
-A timeline merges activities and stage changes in the backend, removes duplicates and sorts them newest first. Each entry says what it is, so the frontend can show the right controls: stage-change entries have no Edit or Delete. An activity entry carries the name of who added it, or none for sample data.
+A timeline merges activities and stage changes in the backend, removes duplicates and sorts them newest first. Each entry says what it is, so the frontend can show the right controls: stage-change entries have no Edit or Delete. An activity entry carries the name of who added it, or none for sample data, along with who last changed it and both times, as [the API](data-and-api.md#api) says. A stage-change entry names nobody, because who moved a deal isn't recorded.

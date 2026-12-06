@@ -2,9 +2,11 @@ import os
 import sqlite3
 from collections.abc import Iterator
 from pathlib import Path
+from typing import cast
 
 import pytest
-from sqlalchemy import func, insert, select
+from conftest import database_refusal, sqlite_url
+from sqlalchemy import Connection, func, insert, select
 
 from accountable import db
 from accountable.crm.tables import contacts, organizations
@@ -22,7 +24,7 @@ def add_one(conn) -> None:
 @pytest.fixture
 def no_database(tmp_path, monkeypatch) -> Iterator[Path]:
     path = tmp_path / "nested" / "folder" / "accountable.db"
-    monkeypatch.setenv("ACCOUNTABLE_DB", str(path))
+    monkeypatch.setenv("DATABASE_URL", sqlite_url(path))
     db.dispose()
     yield path
     db.dispose()
@@ -93,16 +95,50 @@ def test_a_leftover_building_file_is_replaced(no_database):
 
 
 def test_the_default_path_does_not_depend_on_the_current_folder(tmp_path, monkeypatch):
-    monkeypatch.delenv("ACCOUNTABLE_DB")
+    monkeypatch.delenv("DATABASE_URL")
     first = db.database_path()
     monkeypatch.chdir(tmp_path)
     assert db.database_path() == first
     assert first == db.ROOT / "data" / "accountable.db"
 
 
-def test_the_setting_overrides_the_default_path(tmp_path, monkeypatch):
-    monkeypatch.setenv("ACCOUNTABLE_DB", str(tmp_path / "other.db"))
+def test_the_setting_picks_the_database(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", sqlite_url(tmp_path / "other.db"))
     assert db.database_path() == (tmp_path / "other.db").resolve()
+    assert db.is_local_sqlite()
+
+
+def test_a_relative_sqlite_path_is_read_from_the_project_root(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATABASE_URL", "sqlite:///data/accountable.db")
+    monkeypatch.chdir(tmp_path)
+    assert db.database_path() == db.ROOT / "data" / "accountable.db"
+
+
+@pytest.mark.parametrize("scheme", ["postgresql", "postgres", "postgresql+psycopg"])
+def test_a_postgres_address_uses_psycopg_and_checks_each_connection(monkeypatch, scheme):
+    monkeypatch.setenv("DATABASE_URL", f"{scheme}://someone:secret@db.invalid:5432/postgres")
+    db.dispose()
+    made = db.engine()  # Nothing connects until it's used.
+    try:
+        assert db.is_postgres()
+        assert not db.is_local_sqlite()
+        assert made.dialect.name == "postgresql"
+        assert made.dialect.driver == "psycopg"
+        assert made.pool._pre_ping
+    finally:
+        db.dispose()
+
+
+@pytest.mark.parametrize("setting", ["sqlite://", "sqlite:///:memory:", "postgresql://db.invalid/postgres"])
+def test_only_a_sqlite_file_is_local(monkeypatch, setting):
+    monkeypatch.setenv("DATABASE_URL", setting)
+    assert not db.is_local_sqlite()
+
+
+def test_lower_folds_accented_capitals_as_postgres_does(database):
+    with db.reading() as conn:
+        assert conn.scalar(select(func.lower("ÉMILE ÅSTRÖM Ñ"))) == "émile åström ñ"
+        assert conn.scalar(select(func.lower(None))) is None
 
 
 def test_data_survives_a_restart(no_database):
@@ -124,4 +160,47 @@ def test_writes_go_one_at_a_time(database):
 
 
 def test_the_test_run_never_points_at_real_data():
-    assert not Path(os.environ["ACCOUNTABLE_DB"]).resolve().is_relative_to((db.ROOT / "data").resolve())
+    assert database_refusal(os.environ["DATABASE_URL"]) is None
+    assert not db.database_path().is_relative_to((db.ROOT / "data").resolve())
+
+
+@pytest.mark.parametrize(
+    "setting",
+    [
+        None,
+        "",
+        "postgresql://postgres.abc:secret@aws-0-eu-west-1.pooler.supabase.com:5432/postgres",
+        "postgres://someone@localhost/accountable",
+        "sqlite://",
+        "sqlite:///:memory:",
+        "sqlite:///data/accountable.db",
+        f"sqlite:///{db.ROOT / 'data' / 'other.db'}",
+        f"sqlite:///{db.ROOT / 'data' / '..' / 'data' / 'accountable.db'}",
+        "not a database address",
+    ],
+)
+def test_the_guard_refuses_anything_but_a_sqlite_file_outside_the_data_folder(setting):
+    assert database_refusal(setting) is not None
+
+
+def test_the_guard_accepts_a_sqlite_file_elsewhere(tmp_path):
+    assert database_refusal(sqlite_url(tmp_path / "test.db")) is None
+
+
+class RecordingConnection:
+    def __init__(self, dialect) -> None:
+        self.dialect = dialect
+        self.sent: list[str] = []
+
+    def execute(self, statement) -> None:
+        self.sent.append(str(statement.compile(dialect=self.dialect)))
+
+
+def test_on_postgres_a_write_also_waits_for_other_copies_of_the_app():
+    from sqlalchemy.dialects import postgresql, sqlite
+
+    on_postgres, on_sqlite = RecordingConnection(postgresql.dialect()), RecordingConnection(sqlite.dialect())
+    db._wait_for_other_writers(cast(Connection, on_postgres))
+    db._wait_for_other_writers(cast(Connection, on_sqlite))
+    assert len(on_postgres.sent) == 1 and "pg_advisory_xact_lock" in on_postgres.sent[0]
+    assert on_sqlite.sent == []
