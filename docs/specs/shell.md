@@ -25,6 +25,8 @@ The search box is 240px wide, in the page color with no outline, with a search i
 
 The initials button is 32px round, in the page color with ink text in Instrument Sans at 13px and weight 600. The menu opens under it as a panel with the same shadow: the name and email in muted ink at the top, the email left out when it's the name shown, then Theme with its three choices as a row of small buttons, the current one a Sea Green pill with Midnight text, then Sign out.
 
+Turning the device or resizing the window keeps the same record, search, filter and sorting, and anything half-typed in a form.
+
 ## Frontend
 
 - **Search:** `crm/Search.tsx`, which `App.tsx` passes to `components/Shell.tsx` as its `search` slot. It asks `GET /api/search` once typing pauses for 150ms, and drops a reply that arrives after a newer one was asked for, because the text is the query's key. Spaces at either end are ignored, so spaces alone search for nothing. Built with `cmdk` and Radix Popover, as the record pickers are.

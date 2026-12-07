@@ -38,6 +38,8 @@ Each column is headed by a solid block in its stage color, using the text color 
 
 Cards are in the panel color on the page background and lead with their value, so the money is the first thing read down a column. A dragged card lifts with a soft shadow, the only shadow besides dialogs. Card text is cut off with an ellipsis if it doesn't fit, with the full text in the browser's own tooltip, because a component on each of 500 cards would slow dragging.
 
+In the compact layout the board shows one stage at a time, with the edge of the next one in view, and a swipe or a tap on a stage's name changes stage. The board's totals and the current stage's totals stay in view.
+
 ## Frontend
 
 - **Board figures:** worked out in the browser from the deals list, so they change as a card lands. They use the same formula as the backend, with a unit test on each side using the same cases.

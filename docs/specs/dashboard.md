@@ -51,6 +51,8 @@ The right column is 396px wide and the left takes the rest, with 12px gaps. Unde
 
 In this narrow column, a follow-up shows its action and a link to its contact or deal, with the organization left out. An activity shows the link and the time on its second line.
 
+In the compact layout the dashboard is one column: headline figures and follow-ups first, then the charts and recent activity. Charts are redrawn for the space rather than shrunk.
+
 ## Charts
 
 - **Line chart:** a 2px line in the Won fill color (Midnight in light mode, Sea Mist in dark mode) over a solid Sea Green area that runs to the panel's left, right and bottom edges. The fill brings in the brand's primary color without losing the line. The money axis sits inside the panel on the right, and the month labels sit on the fill, in Midnight in both modes, because Sea Mist on Sea Green is only 1.3:1. A money label that sits on the fill is in Midnight too, and one above it is in ink. The revenue figure sits at the top left on a backing in the panel color, so grid lines don't run through it.

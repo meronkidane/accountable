@@ -72,6 +72,12 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 
 A page title with the Add button beside it, then the search box, then the table on a panel. Rows are separated by space and a hover tint, not lines. Row height is 44px. Edit and Delete are icon buttons at the end of each row, always visible, with labels for screen readers.
 
+In the compact layout the tables become lists showing what matters most: an organization's name and industry; a contact's name, organization and status; and a deal's name, organization, stage, value and close date, with late deals standing out. In the medium layout they stay tables and can leave out less important columns. Whatever a list or table leaves out is on the record's own page.
+
 ### Record pages
 
 Two columns of panels on the page background. The left, narrower one holds the details, ending with who added and last changed the record, plus the linked contacts and deals. The right one holds the timeline, as the main thing on the page, with Log activity at its top. Each timeline entry has a round colored icon showing its type.
+
+On a record page in the compact layout, the details come first, then the linked records and the timeline, and logging an activity is always within reach without scrolling past the timeline.
+
+Tapping a phone number starts a call and tapping an email address starts an email, using the device's own apps.
