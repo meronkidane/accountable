@@ -33,6 +33,7 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 - **C8.** The app is deployed to Render's free plan as one web service, described in `render.yaml`. FastAPI serves both the built frontend and the API, the migrations run when it starts, and it answers at its `onrender.com` address.
 - **C9.** `npm run build` then `npm start` run the built app on this computer the way Render runs it, signed in against Supabase.
 - **C10.** `npm run dev:local` starts the app on a local SQLite database and a local stand-in for Supabase Auth, with no `.env` needed and no internet connection. It uses `data/accountable.db`, the same file the app uses when `DATABASE_URL` is unset, and runs the stand-in on port 8766, or `ACCOUNTABLE_AUTH_PORT` if that's set. It signs in with a test account whose email and password are printed when it starts, and which works only with the stand-in. It's for the ui-check subagent and for trying a change without touching the shared data.
+- **C11.** `npm run dev:local -- --wifi` does the same, and also makes the app reachable from a phone or tablet on the same Wi-Fi, so a change can be tried on real devices before it's deployed. It prints the address to open on the phone, such as `http://192.168.1.20:5173`, beside the usual one, along with the test account. It's only ever on sample data and the local stand-in, so the shared data on Supabase is never reachable this way. Without `--wifi`, `npm run dev:local` and `npm run dev` can only be opened on the computer they run on. `npm run dev -- --wifi` refuses, saying "The Wi-Fi option works only with npm run dev:local, so the shared data stays off the network." If the computer has no network address to offer, it stops and says "No Wi-Fi or network connection found." The deployed app needs nothing like this: the team opens its address on a phone and signs in.
 
 ## Settings
 
@@ -54,6 +55,7 @@ The tests and `npm run dev:local` set their own settings and ignore `.env`, so t
 |---|---|
 | `npm run dev` | Sets up if needed, starts the app against the database in `DATABASE_URL`, prints its address |
 | `npm run dev:local` | The same, on a local SQLite database with a stand-in for Supabase Auth and a test account |
+| `npm run dev:local -- --wifi` | The same, also reachable from phones and tablets on the same Wi-Fi, and prints the address to open on them |
 | `npm run build` | Builds the frontend into `frontend/dist`, for `npm start` and for Render, reading `.env` if it's there. Vite warns that the bundle has a chunk over 500kB, which doesn't fail the build. |
 | `npm start` | Runs the migrations, then serves the built frontend and the API from FastAPI, as Render does. It stops if there's no build yet. Locally it listens on 127.0.0.1:8765, and on Render on all addresses at Render's `PORT`. |
 | `npm test` | Sets up if needed, runs the type check and all tests, fails if any fail or unit test coverage is under 80% |
@@ -66,18 +68,20 @@ The tests and `npm run dev:local` set their own settings and ignore `.env`, so t
 `npm run dev` can't depend on any npm package, because on the first run none are installed. So `scripts/dev.mjs` uses only what comes with Node:
 
 1. Check that Node is version 24 or later and that uv is installed. If not, say which is missing and how to get it, then stop.
-2. Read `.env`, and stop if a Supabase setting is missing, as above. With `--local`, skip `.env` and start the stand-in instead.
+2. Read `.env`, and stop if a Supabase setting is missing, as above. With `--local`, skip `.env` and start the stand-in instead. With `--wifi` but not `--local`, stop and say why, as C11 does.
 3. Run `npm install` if `node_modules` is missing, or if `package-lock.json` is more than 2 seconds newer than `node_modules/.package-lock.json`. Compare that file and not the folder, because the folder's date doesn't reliably change and a needless install would break offline starts. npm writes the two files less than a millisecond apart, hence the margin. If an install fails with `node_modules` already there, warn and carry on.
 4. Run `uv sync --frozen` on every start, with no date check. With nothing to do it takes about a millisecond and reaches no network. uv fetches Python 3.12 if needed.
 5. Start the backend and frontend with concurrently, using `uv run --no-sync`, so nothing reaches for the network that doesn't need to.
-6. When both answer, print `Accountable is running at http://localhost:5173` and to keep the window open while using it. Any reply from `/api/meta` counts, a 401 included, since it needs a sign-in. With `--local`, also print the test account's email and password.
+6. When both answer, print `Accountable is running at http://localhost:5173` and to keep the window open while using it. Any reply from `/api/meta` counts, a 401 included, since it needs a sign-in. With `--local`, also print the test account's email and password. With `--wifi`, also print `On a phone or tablet on the same Wi-Fi, open http://192.168.1.20:5173`, with the computer's own address, one line for each network it's on.
 7. Ctrl+C stops both servers on every platform.
+
+With `--wifi`, Vite listens on every IPv4 address of the computer rather than 127.0.0.1 alone, while the backend and the stand-in still listen on 127.0.0.1 only. A phone can't reach the computer's 127.0.0.1, so Vite passes both `/api` and the stand-in's `/auth/v1` routes on to them, and the bundle's `SUPABASE_URL` is the address Vite prints, so the phone needs that one address and nothing else. Vite's proxy sets the host it passes on to 127.0.0.1, so the backend's trusted host check is unchanged. The backend still checks tokens against the stand-in's keys at 127.0.0.1. The computer's firewall may ask once whether Node can accept connections, and the run instructions say to allow it.
 
 If a port is taken, stop and say "Port 5173 is in use. Is Accountable already running?". Scripts run through Node, with no shell-specific syntax, so they behave the same on all three platforms.
 
 `npm run seed` and `npm run empty` read `.env` and run the same setup first, so they work before the first `npm run dev`, and their refusal sees the real `DATABASE_URL`. They leave the `users` table alone. They accept `--yes` for tests. Without it, they ask, and if there's no one at the keyboard to answer, they stop without wiping anything.
 
-`docs/STATUS.md` is where the run instructions live, because `README.md` is the course's own guide. Written for someone non-technical, it covers installing Node and uv, filling in `.env` from Supabase's dashboard, running `npm run dev`, keeping the window open, stopping with Ctrl+C, adding people in Supabase's dashboard, deploying to Render and entering the settings there, and that the seed and empty commands work only on a local database.
+`docs/STATUS.md` is where the run instructions live, because `README.md` is the course's own guide. Written for someone non-technical, it covers installing Node and uv, filling in `.env` from Supabase's dashboard, running `npm run dev`, keeping the window open, trying a change on a phone with `npm run dev:local -- --wifi`, opening the deployed app on a phone, stopping with Ctrl+C, adding people in Supabase's dashboard, deploying to Render and entering the settings there, and that the seed and empty commands work only on a local database.
 
 ## Deploying
 

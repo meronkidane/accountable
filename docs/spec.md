@@ -67,6 +67,11 @@ Say if you want any of these changed.
 - Moving a deal to another stage from anywhere but dragging on the board, its card's menu included, puts it at the top of the new column. New deals go there too.
 - Each card's menu can also move a deal up or down one place in its own column, and it's there in every layout, so the board can be used without dragging, by touch, mouse or keyboard.
 - On a phone, picking up a card takes a press and hold, so scrolling or swiping across the board never moves one.
+- In the bottom bar on screens under 360px wide, Organizations reads "Orgs", the only shortened name in the app, because the full word doesn't fit a fifth of the width.
+- On a phone, the dashboard's Follow-ups shows the first 5 with a button to show the rest in place, so the charts aren't pushed far down the page. The other layouts list them all in a panel that scrolls by itself.
+- In the medium layout the tables leave out the columns in [T11](specs/records.md#tables), such as Website, Job title and Probability, which are on each record's page.
+- On a phone, a delete dialog stacks Delete above Cancel, 16px apart, and Cancel has the focus when it opens, in every layout.
+- On a monitor wider than 1600px, the page stops growing and sits in the middle.
 - Deal values are whole dollars, which keeps every total exact.
 - The organization and contact pickers can add a missing record without leaving the form. Required links would otherwise mean cancelling a half-filled form to go and add it.
 - The deal form narrows main contacts to the chosen organization, but nothing forces a match, because people change companies.
@@ -121,15 +126,15 @@ Nothing on the [not yet](#not-in-accountable-yet) list is part of Accountable. R
 
 | Area | File | Requirements | Covers |
 |---|---|---|---|
-| App shell | [specs/shell.md](specs/shell.md) | N1 to N12 | The three layouts, the navigation in each, the top bar, addresses, not-found pages, a backend that can't be reached, failed reads, the menu and its theme choice, the top bar's search, and keeping your place when the device turns or the window resizes |
-| Sign-in and people | [specs/people.md](specs/people.md) | U1 to U11 | Signing in and out on any device, the backend's check on every request, who added and last changed each record, and several people working at once |
-| Organizations, contacts and deals | [specs/records.md](specs/records.md) | T1 to T9, F1 to F11, D1 to D3, R1 to R6 | The three tables and their compact lists, the add and edit forms on every screen, deleting, and the record pages |
+| App shell | [specs/shell.md](specs/shell.md) | N1 to N15 | The three layouts, the navigation in each, the top bar, addresses, not-found pages, a backend that can't be reached, failed reads, the menu and its theme choice, the top bar's search, and keeping your place when the device turns or the window resizes |
+| Sign-in and people | [specs/people.md](specs/people.md) | U1 to U12 | Signing in and out on any device, the backend's check on every request, who added and last changed each record, and several people working at once |
+| Organizations, contacts and deals | [specs/records.md](specs/records.md) | T1 to T11, F1 to F14, D1 to D4, R1 to R9 | The three tables, their compact lists and medium columns, the add and edit forms on every screen and the keyboard each field brings up, deleting, and the record pages in each layout, calls and emails included |
 | Deals and stage changes | [specs/deals.md](specs/deals.md) | S1 to S6 | What a stage change does to probability, close date, main contact and timeline, and the backend function that applies it |
-| Activities and timelines | [specs/activities.md](specs/activities.md) | A1 to A5 | Logging activities, follow-ups, and what each timeline shows |
-| Pipeline | [specs/pipeline.md](specs/pipeline.md) | P1 to P9 | The board in each layout, its figures, dragging cards by mouse or touch, each card's move menu and the messages after a move |
-| Dashboard | [specs/dashboard.md](specs/dashboard.md) | H1 to H9 | The summary line, headline figures, pipeline band, charts, funnel, follow-ups and recent activity, and how they stack on a phone |
-| Sample data, running, deploying and keeping data | [specs/running.md](specs/running.md) | M1 to M6, C1 to C10 | The sample data, the settings, `npm run dev` and `dev:local` with its Wi-Fi option, seed and empty, building and deploying to Render, and first run |
-| Quality, security and testing | [specs/quality.md](specs/quality.md) | Q1 to Q5 | Speed on a laptop and a mid-range phone, console, keyboard, touch, zoom, contrast and browsers, security, the checks and the tests at each screen size |
+| Activities and timelines | [specs/activities.md](specs/activities.md) | A1 to A6 | Logging activities, follow-ups, and what each timeline shows, in every layout |
+| Pipeline | [specs/pipeline.md](specs/pipeline.md) | P1 to P13 | The board in each layout, its figures, dragging cards by mouse or touch, each card's move menu and the messages after a move |
+| Dashboard | [specs/dashboard.md](specs/dashboard.md) | H1 to H11 | The summary line, headline figures, pipeline band, charts, funnel, follow-ups and recent activity, and how they stack on a phone |
+| Sample data, running, deploying and keeping data | [specs/running.md](specs/running.md) | M1 to M6, C1 to C11 | The sample data, the settings, `npm run dev` and `dev:local` with its Wi-Fi option, seed and empty, building and deploying to Render, and first run |
+| Quality, security and testing | [specs/quality.md](specs/quality.md) | Q1 to Q7 | Speed on a laptop and a mid-range phone, console, keyboard, touch, zoom, contrast and browsers, the screen sizes every screen is checked at, security, the checks and the tests at each screen size |
 
 ### How it's built
 

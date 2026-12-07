@@ -4,7 +4,7 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 
 ## Stage changes
 
-- **S1.** These rules apply however a stage changes: on the board, in the deal form, or anywhere else.
+- **S1.** These rules apply however a stage changes: dragging on the board with a mouse, by touch or with the keyboard, from a card's menu, in the deal form, or anywhere else.
 
 | Move | Probability | Close date | Main contact | Timeline |
 |---|---|---|---|---|

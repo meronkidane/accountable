@@ -32,7 +32,18 @@ Browser                       http://localhost:5173
 
 `npm run dev:local` and the tests swap Supabase Auth for a stand-in on the local machine, and Postgres for a local SQLite file.
 
-The browser reaches the app and the API at one address, so the backend needs no cross-origin setup. Its only other address is Supabase Auth, for signing in and renewing the sign-in.
+With `npm run dev:local -- --wifi`, a phone on the same Wi-Fi reaches Vite at the computer's network address, and Vite passes everything on:
+
+```
+Phone or tablet               http://192.168.1.20:5173
+  React app  ---- /api, /auth/v1 ---->  Vite dev server, on the computer's network addresses
+                                          |                       |
+                                  FastAPI on 127.0.0.1:8765   the stand-in on 127.0.0.1:8766
+                                          |
+                                  data/accountable.db
+```
+
+The browser reaches the app and the API at one address, on every device, so the backend needs no cross-origin setup. Its only other address is Supabase Auth, for signing in and renewing the sign-in.
 
 ```
 package.json, package-lock.json   root scripts, npm workspace for frontend/
@@ -46,7 +57,7 @@ shared/                           expected-revenue-cases.json and website-cases.
 scripts/
   setup.mjs                       shared setup and reading .env, used by the scripts below that start things, Node built-ins only
   setup.d.mts                     types for the parts of setup.mjs that vite.config.ts imports
-  dev.mjs                         npm run dev and npm run dev:local
+  dev.mjs                         npm run dev and npm run dev:local, with its --wifi option
   start.mjs                       npm start, the built app served by FastAPI, as Render runs it
   auth-stand-in.mjs               a local stand-in for Supabase Auth, for the tests and npm run dev:local, Node built-ins only
   test.mjs                        npm test, and its --quick form without the browser tests
@@ -55,7 +66,7 @@ scripts/
   test-plan.mjs                   how npm test shares out the machine, and where each worker's servers are
   test-servers.mjs                starts one backend and one Vite server for each Playwright worker
   test-report.mjs                 turns what each test runner wrote into the summary that ends npm test
-  setup.test.mjs, test-plan.test.mjs, test-report.test.mjs, auth-stand-in.test.mjs
+  setup.test.mjs, test-plan.test.mjs, test-report.test.mjs, auth-stand-in.test.mjs, dev.test.mjs
 backend/accountable/
   main.py                         app, trusted hosts, the sign-in check, JSON-only check, startup, routers, a 404 for unknown /api addresses, serving the built frontend
   db.py                           engine for SQLite or Postgres, metadata, BigId, foreign keys, write lock, row level security, migrations on start
@@ -70,18 +81,18 @@ backend/accountable/
     sample_data.py                sample records, dated from a given day
     routers/                      meta, organizations, contacts, deals, activities, dashboard, search
 backend/tests/
-frontend/index.html               the small inline script that applies the remembered mode, and the link to styles.css, both before the first paint
+frontend/index.html               the viewport settings, the small inline script that applies the remembered mode, and the link to styles.css, both before the first paint
 frontend/src/
   main.tsx, App.tsx, styles.css   main.tsx starts the theme and mounts the app, App.tsx holds the sign-in gate and the pages, styles.css holds both modes' color tokens, and index.html links it rather than main.tsx
-  lib/                            api.ts, the fetch client with the sign-in token; auth.ts, signing in; people.ts, shown names and initials; money and date formatting; theme.ts for reading and applying the theme
-  components/                     Shell, SignIn, AccountMenu, DataTable, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
+  lib/                            api.ts, the fetch client with the sign-in token; auth.ts, signing in; people.ts, shown names and initials; money and date formatting; theme.ts for reading and applying the theme; layout.ts, the three layouts and touch
+  components/                     Shell with both bars, SignIn, AccountMenu, DataTable with its compact list, RecordPicker, ConfirmDelete, LoadFailed, Chip and others
   crm/
     queries.ts, deals.ts, Timeline.tsx, Search.tsx
     forms/                        organization, contact, deal and activity forms
-    board/                        Board, Column, DealCard
+    board/                        Board, Column, DealCard, StageStrip, MoveMenu
     charts/                       RevenueChart, DealsWonChart, SalesFunnel, PipelineBand
     pages/                        one file per screen
-e2e/
+e2e/                              including layouts.spec.ts and touch.spec.ts, which also run at phone and tablet size and in WebKit
 data/                             created when a local database is used, the *.db file is git-ignored
 ```
 
@@ -108,8 +119,8 @@ Versions were checked on 2026-10-31. All of them accept React 19.3, and Tailwind
 | Server data | TanStack Query 5 |
 | Tables | TanStack Table 9 |
 | Charts | Recharts 3 |
-| Drag and drop | `@dnd-kit/core` 6 |
-| Dialogs, the menu | Radix UI, its dropdown menu for the menu |
+| Drag and drop | `@dnd-kit/core` 6, its mouse, touch and keyboard sensors |
+| Dialogs, the menu, each card's move menu | Radix UI, its dropdown menu for both menus |
 | Searchable pickers, the top bar's search | `cmdk` with Radix Popover, because Radix has no combobox |
 | Styling | Tailwind CSS 4, with the brand as theme tokens |
 | Forms | React Hook Form 7, Zod 4, `@hookform/resolvers` to connect them |
@@ -123,7 +134,7 @@ Versions were checked on 2026-10-31. All of them accept React 19.3, and Tailwind
 | Checking sign-in tokens | `PyJWT[crypto]`, whose `PyJWKClient` fetches and keeps Supabase's signing keys |
 | Signing in from the browser | `@supabase/auth-js`, Supabase's own sign-in client without the database, storage and realtime clients the browser must never use |
 | Frontend tools | `typescript`, `@vitejs/plugin-react`, `@tailwindcss/vite` |
-| Test tools | Vitest, `@vitest/coverage-v8`, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`, `jsdom`, `pytest`, `pytest-cov`, `httpx`, `@playwright/test` |
+| Test tools | Vitest, `@vitest/coverage-v8`, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`, `jsdom`, `pytest`, `pytest-cov`, `httpx`, `@playwright/test` with Chrome and Playwright's WebKit |
 | Code checks | Prettier, ESLint with `typescript-eslint`, `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y`, ruff, ty, gitleaks |
 
 ESLint's TypeScript parser needs TypeScript's JavaScript API, which TypeScript 7 doesn't have yet. So the root has TypeScript 6.0 for ESLint, and the frontend's type check uses the frontend's own TypeScript 7.
@@ -135,4 +146,7 @@ Alembic is here because people will have real data in the database from day one,
 - **Data:** TanStack Query holds all server data, and it refetches when the window regains focus, which is how changes made by others show up. After any write, invalidate everything. With a small team and this little data, that's simple and hard to get wrong. The session ending, by signing out or by a renewal Supabase refused, clears it all.
 - **Today:** the page can stay open for days, so anything on screen that depends on the date uses `useToday`, which checks the clock every minute and whenever the window is used again. The dashboard reads its figures again when the day changes.
 - **Light and dark mode:** every color is a token in `styles.css`, defined once for light mode and once for dark mode, and nothing else names a color. Dark mode is a class on the `<html>` element, set by an inline script in `index.html` before the first paint, from the theme in local storage, or from the device's setting when the theme is System or nothing is stored. The menu changes it, and while the theme is System a listener on the device's setting changes it too. `main.tsx` starts that listener before the app mounts, so it works on the sign-in screen as well. `index.html` links `styles.css` itself, because a stylesheet imported from JavaScript would arrive after the first paint. The theme stays a plain `@theme`, never `@theme inline`, so utilities read the tokens at runtime, and Tailwind's own palette is cleared so the tokens are the only colors. Tailwind copies a shadow's value into its utility, so each shadow's color is a token of its own. Charts, Radix dialogs and Sonner messages take their colors from the same tokens. Light messages keep Sonner's own look, and dark ones are mapped to the tokens. The mode lives in the class and in the menu's own state, so a switch re-renders nothing else. No package is added for it.
-- **Instant updates:** only the pipeline move and the follow-up tick update the screen before the server replies, and both roll back on failure.
+- **Instant updates:** only the pipeline move, by dragging or from a card's menu, and the follow-up tick update the screen before the server replies, and both roll back on failure.
+- **Layouts:** the three layouts are Tailwind's `md` and `lg` breakpoints, at 768px and 1024px, which are Tailwind 4's own values, so `styles.css` names them once and nothing else names a width. Styles are written for the compact layout first, with `md:` and `lg:` adding the medium and wide ones. `lib/layout.ts` gives the same answer to code, through `useLayout()`, which reads the breakpoints from the CSS with `matchMedia`, for the few things CSS alone can't do: drawing a table or a list, the board's stage strip, and the charts' labels. Touch screens are `(any-pointer: coarse)`, as a Tailwind variant for the 44px tap areas and 16px fields, and `useTouch()` for code.
+- **Keeping your place:** what a person is doing never lives in a component that a layout change swaps out. A table's search, sort, filter and page are in the address. A form, a dialog and the top bar's search box are the same component in every layout, changed by CSS alone, so turning the device never re-mounts them and nothing typed is lost. Where a layout change does swap components, as between a table and a list, they read the same state.
+- **Touch:** nothing needs hover. Whatever shows on hover also shows on focus and on a tap, and no control is shown only on hover. Pages scroll with the browser's own scrolling, and only the board, the pipeline's stage strip and the panels named in the area files scroll by themselves. No package is added for touch.

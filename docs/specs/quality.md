@@ -4,11 +4,25 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 
 ## Quality
 
-- **Q1.** At 1,000 contacts, 500 deals and 5,000 activities: the dashboard's data arrives in under 200ms, a table opens in under a second, a search keystroke in a table updates within 100ms, the top bar's search replies in under 200ms, and dragging a card stays smooth. These are measured on a local database, without the time it takes to reach Supabase.
+- **Q1.** At 1,000 contacts, 500 deals and 5,000 activities: the dashboard's data arrives in under 200ms, a table opens in under a second, a search keystroke in a table updates within 100ms, the top bar's search replies in under 200ms, and dragging a card stays smooth. These are measured on a local database, without the time it takes to reach Supabase. On a mid-range phone, with the same data, a table or list opens in under 2 seconds, a search keystroke updates within 200ms, swiping between pipeline stages keeps up with the finger, and a card held and dragged by touch stays smooth. The tests stand in for a mid-range phone with Chrome at phone size and its CPU slowed fourfold.
 - **Q2.** No errors in the browser's console, on any screen, at any time, signed in or out.
-- **Q3.** All controls can be reached by keyboard, with a visible focus ring, the sign-in screen, the search results and the menu included. Animations respect the system's reduced motion setting.
-- **Q4.** Chrome is the supported browser.
+- **Q3.** All controls can be reached by keyboard, with a visible focus ring, the sign-in screen, the search results, the menu, the bottom bar and each card's menu included. Everything works by touch as well as by mouse, following [N14](shell.md#requirements). Animations respect the system's reduced motion setting.
+- **Q4.** Accountable supports the current and previous major versions of Safari on iPhone and iPad, Chrome on Android, and Chrome, Edge, Firefox and Safari on a computer, following decision 6.
 - **Q5.** Text meets the same contrast rules in dark mode as in light mode, listed under [color tokens](design.md#color-tokens).
+- **Q6.** Every screen, form, menu and warning, the sign-in screen included, works in light and dark mode at each of these sizes, with nothing cut off, overlapping or too small to read, and no page scrolling sideways. Resizing a window slowly from 2560px down to 320px never shows a broken layout on any screen.
+
+| Screen | Size in px | Layout |
+|---|---|---|
+| Small phone | 320 × 568 | Compact |
+| Typical phone | 390 × 844 | Compact |
+| Phone on its side | 844 × 390 | Medium |
+| Tablet | 768 × 1024 | Medium |
+| Tablet on its side | 1024 × 768 | Wide |
+| Laptop | 1366 × 768 | Wide |
+| Desktop | 1920 × 1080 | Wide |
+| Large monitor | 2560 × 1440 | Wide |
+
+- **Q7.** On a touch screen, anything that can be tapped is at least 44 by 44px and tapping a field doesn't zoom the page. Pinch zoom works, text enlarged to 200% stays readable with nothing cut off, and nothing sits behind a notch, rounded corner or home bar, following [N14](shell.md#requirements).
 
 ## Security
 
@@ -18,7 +32,7 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 - The browser holds only Supabase's publishable key. The database password lives in `DATABASE_URL`, in `.env` and Render's settings, and never reaches the browser or the repo.
 - Supabase's own Data API would let anyone with the publishable key read and change any table it can see. Every table Accountable makes has row level security on with no policies, so only the backend's own database connection can reach the rows. A migration that adds a table turns it on in the same step.
 - No cross-origin access is allowed, because the browser reaches the frontend and the API at one address. The backend's trusted host check accepts `localhost`, `127.0.0.1` and the service's own `onrender.com` address, which Render tells it.
-- When working locally, the backend and Vite listen on the local machine only. Vite's CORS support is off, since by default it trusts pages on other local ports, and it serves only `frontend/` and the packages, since by default it serves the whole repo.
+- When working locally, the backend and Vite listen on the local machine only. The one exception is `npm run dev:local -- --wifi`, where Vite also listens on the computer's network addresses, following [C11](running.md#running-and-keeping-data): it runs only with sample data and the local stand-in, so the network can reach no real data and no real password, and the backend and the stand-in still listen on the local machine only, behind Vite. `npm run dev` refuses the option. Vite's CORS support is off, since by default it trusts pages on other local ports, and it serves only `frontend/` and the packages, since by default it serves the whole repo.
 - The API accepts only JSON request bodies.
 - Website links must be `http` or `https`, so a saved value can't run a script when clicked.
 - Local database files and `.env` stay out of git, which `.gitignore` already handles, and `render.yaml` names its settings without their values.
@@ -58,13 +72,14 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 
 **Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, the table's search and sort, signing in and out, the token on every request, the top bar's search, the menu and the theme. They render signed in by default, through a sign-in client of their own, and never reach Supabase. Vitest also runs the tests of the scripts in `scripts/`, the stand-in's driven by the real `GoTrueClient`, and of the reviewer subagent's hook in `.claude/hooks/`.
 
-**End to end (Playwright Test)**, with the installed Chrome:
+**End to end (Playwright Test)**, with the installed Chrome and Playwright's own WebKit, Safari's engine:
 
 - Each Playwright worker has its own servers, on ports from 5200 and 8800, its own temporary database and its own stand-in for Supabase Auth on a port from 9000, with `reuseExistingServer` off. If they reused a server, they could attach to a running copy of the app and change real data.
 - The stand-in, `scripts/auth-stand-in.mjs`, answers the routes `@supabase/auth-js` uses with Supabase's reply shapes, and requires the `apikey` header as Supabase does. It signs with an ES256 key it makes when it starts, so no key is ever in the repo, and has routes of its own for the tests to add, rename and remove people and to ask for short-lived tokens.
 - Tests sign in through the stand-in with a test account, not anyone's real password. Most tests start signed in, through a session written under `accountable-auth` in Playwright's `storageState`, and `test.use({ signedIn: false })` starts a test signed out. The `request` fixture is a context that sends the worker's token, so the page never gets the token for free, which would hide a frontend that forgot it. `e2e/helpers.ts` has `standIn`, `newPerson`, `signInAs` and `requestAs` for tests with more than one person.
 - Every test fails on any console error, and on any request to an address outside the computer. The second check proves the tests never touch Supabase. `e2e/start.spec.ts` also starts a copy of the app with every proxy setting pointed at a dead port, leaving out only `127.0.0.1` and `localhost`, where the stand-in plays Supabase.
-- Drags use `page.mouse` with several small moves, because dnd-kit needs to see the pointer travel.
+- Drags use `page.mouse` with several small moves, because dnd-kit needs to see the pointer travel. Touch drags send touch events from the test, a start held past 250ms and then several small moves, because Playwright's touchscreen only taps. Tests also send quick touch swipes and scrolls across the board and check that no card moved.
+- The whole suite runs in Chrome at 1440 by 900, as before. The tests that check layouts and touch, in `e2e/layouts.spec.ts` and `e2e/touch.spec.ts`, and the five answers in `e2e/problem.spec.ts`, also run as Playwright projects at phone size (390 by 844) and tablet size (768 by 1024) with touch on, in both Chrome and WebKit, and at laptop size in WebKit. `layouts.spec.ts` visits every screen at each size in [Q6](#quality) in both modes and fails if the page is wider than the window, or if anything that can be tapped on a touch screen is smaller than 44 by 44px. WebKit is fetched by `npm test`'s setup the first time, which needs an internet connection that once. Firefox and Edge are checked by hand, following decision 6.
 - A stress run fills a test database to the limits in Q1 and checks the timings. It runs last and alone, because timings need a quiet machine.
 - Tests reach the app at 127.0.0.1, so a slow lookup of the name `localhost` can't stall them, and Chrome runs with `--disable-gpu`, because browsers compiling shaders side by side can hang on macOS.
 
@@ -80,12 +95,15 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 | Activities and timelines | A1 to A5, S2, H6 | `e2e/activities.spec.ts` |
 | Dashboard figures | H1 to H8, S1 | `e2e/dashboard.spec.ts` |
 | Look and brand | Visual design | Checked by eye against the chosen mockup |
-| Five answers, two clicks | H9 | `e2e/problem.spec.ts`, then see decision 7 |
+| Five answers, two clicks on a laptop and a few taps on a phone | H9 | `e2e/problem.spec.ts`, at laptop and phone size, then see decision 7 |
 | Real use | Everything | By hand, below |
-| Layout, console, keyboard, Chrome | N3, Q2, Q3, Q4 | `e2e/quality.spec.ts` |
+| Console, keyboard, browsers | Q2, Q3, Q4 | `e2e/quality.spec.ts`, in Chrome and WebKit |
+| The three layouts, the navigation in each, no sideways scrolling, tap sizes, and keeping your place when the window resizes | N3, N13 to N15, T10, T11, F12 to F14, D4, R7 to R9, A6, H10, H11, P12, P13, U12, Q6, Q7 | `e2e/layouts.spec.ts` at every size in Q6, `frontend/src/lib/layout.test.ts`, `frontend/src/components/Shell.test.tsx` |
+| Touch: every action on a phone, dragging by touch, a swipe never moving a card, and the card's menu | P10, P11, H6, H11, N14 | `e2e/touch.spec.ts`, `e2e/pipeline.spec.ts`, `frontend/src/crm/board/MoveMenu.test.tsx` |
+| The Wi-Fi option, and `npm run dev` refusing it | C11 | `scripts/dev.test.mjs`, then by hand from a phone |
 | The menu, the theme, System following the device, and remembering the choice after a reload | N7, N8 | `e2e/theme.spec.ts`, `frontend/src/components/AccountMenu.test.tsx`, `frontend/src/lib/theme.test.ts`, `frontend/src/components/Shell.test.tsx` |
 | Dark mode contrast | Q5, [Color tokens](design.md#color-tokens) | `frontend/src/tokens.test.ts`, which also pins light mode's values and checks every token has a dark value, then by eye |
-| Speed at the limits | Q1 | `e2e/stress.spec.ts`, and `backend/tests/test_limits.py` for the dashboard's data, the lists and the top bar's search |
+| Speed at the limits | Q1 | `e2e/stress.spec.ts`, on a laptop and at phone size with the CPU slowed fourfold, and `backend/tests/test_limits.py` for the dashboard's data, the lists and the top bar's search |
 | Security | Security | `e2e/security.spec.ts`, `backend/tests/test_every_route.py`, `backend/tests/test_security.py`, and a migration test in `backend/tests/test_migrations.py` that every table has row level security on |
 | The settings, and the tests never reaching Supabase | C2, C10, [Settings](running.md#settings) | `scripts/setup.test.mjs`, `scripts/test-plan.test.mjs`, `backend/tests/test_db.py`, `e2e/start.spec.ts` |
 | Serving the built frontend | C8 | `backend/tests/test_serving.py` |
@@ -94,4 +112,4 @@ Accountable is on the web, so anyone can reach it. Signing in is what keeps the 
 | Layout rules, and no color named outside `styles.css` | [Layout rules](architecture.md#layout-rules), [Frontend](architecture.md#frontend) | `backend/tests/test_layout.py`, `frontend/src/layout.test.ts` |
 | The inline mode script agreeing with `lib/theme.ts` | N8 | `frontend/src/theme-script.test.ts` |
 
-**By hand:** before a change that touches what people see is called done, the agent uses what it touched in a real browser at 1440 by 900 and 1280 by 720, the way a salesperson would, with sample data and an emptied database, using `npm run dev:local` so it never signs in to Supabase or changes the shared data. It looks at each screen it changed in both light and dark mode, compares it with the chosen mockup where the mockup shows it, and checks there are no errors in the console. Then the project owner uses it and has the final say, including on how it looks. Passing tests is necessary, but it isn't enough.
+**By hand:** before a change that touches what people see is called done, the agent uses what it touched in a real browser at phone size (390 by 844), tablet size (768 by 1024) and laptop size (1440 by 900), with touch turned on for the first two, the way a salesperson would, with sample data and an emptied database, using `npm run dev:local` so it never signs in to Supabase or changes the shared data. It looks at each screen it changed in both light and dark mode, compares it with the chosen mockup where the mockup shows it, and checks there are no errors in the console. Then the project owner uses it on a laptop, a real iPhone, a real Android phone and a tablet, through `npm run dev:local -- --wifi` and then the deployed app, and has the final say, including on how it looks. Firefox and Edge on a computer are checked by hand too, following decision 6. Passing tests is necessary, but it isn't enough.
