@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { mockApi, renderApp, user } from "../test-utils";
+import { mockApi, renderApp, setScreen, user } from "../test-utils";
 import { Highlighted, PAUSE_MS, Search, type SearchReply } from "./Search";
 
 const NOTHING: SearchReply = { organizations: [], contacts: [], deals: [] };
@@ -225,6 +225,82 @@ describe("Search", () => {
 
     expect(searchCalls(calls)).toEqual([]);
     await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
+});
+
+describe("Search in the compact layout", () => {
+  /** The box and its results, placed by CSS: hidden, or over the whole screen. */
+  function panel() {
+    return box().closest<HTMLElement>("[cmdk-root]")!;
+  }
+
+  function openPanel() {
+    setScreen({ layout: "compact" });
+    return user().click(screen.getByRole("button", { name: "Search" }));
+  }
+
+  it("is a button that opens the box over the whole screen, ready to type", async () => {
+    mockApi({});
+    renderSearch();
+    expect(panel().className).toContain("max-md:hidden");
+    await openPanel();
+    expect(panel().className).toContain("max-md:fixed max-md:inset-0");
+    expect(document.activeElement).toBe(box());
+  });
+
+  it("closes with Close, through the page's history so back does the same", async () => {
+    mockApi({});
+    renderSearch();
+    await openPanel();
+    await user().click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(panel().className).toContain("max-md:hidden"));
+  });
+
+  it("closes with Escape once no results show", async () => {
+    mockApi({});
+    renderSearch();
+    await openPanel();
+    await user().keyboard("{Escape}");
+    await waitFor(() => expect(panel().className).toContain("max-md:hidden"));
+  });
+
+  it("opens the chosen record from the panel", async () => {
+    mockApi({ "GET /search?q=harbor": HARBOR });
+    renderSearch();
+    await openPanel();
+    await user().type(box(), "harbor");
+    await user().click(await screen.findByRole("option", { name: /Harbor renewal/ }));
+    expect(screen.getByTestId("elsewhere").textContent).toBe("/deals/3");
+  });
+
+  it("keeps what's typed when the device turns to a wider layout", async () => {
+    mockApi({ "GET /search?q=harbor": HARBOR });
+    renderSearch();
+    await openPanel();
+    await user().type(box(), "harbor");
+    const typedInto = box();
+    setScreen({ layout: "medium" });
+    expect(box()).toBe(typedInto);
+    expect((box() as HTMLInputElement).value).toBe("harbor");
+  });
+
+  it("leaves the page's history alone when Escape is pressed after the window widened", async () => {
+    mockApi({});
+    renderSearch();
+    await openPanel();
+    setScreen({ layout: "wide" });
+    box().focus();
+    await user().keyboard("{Escape}");
+    // Narrowed again, the panel is still open: Escape didn't go back through its history entry.
+    setScreen({ layout: "compact" });
+    await waitFor(() => expect(panel().className).toContain("max-md:fixed max-md:inset-0"));
+  });
+
+  it("makes each result 44px tall on a touch screen", async () => {
+    mockApi({ "GET /search?q=harbor": HARBOR });
+    renderSearch();
+    await typeInBox("harbor");
+    for (const option of await screen.findAllByRole("option")) expect(option.className).toContain("touch:min-h-11");
   });
 });
 

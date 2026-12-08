@@ -102,6 +102,7 @@ On a touch screen, in any layout, text in fields is 16px, so tapping a field nev
 ## Tap sizes and safe areas
 
 - On a touch screen of any size, anything that can be tapped has a tap area of at least 44 by 44px. Where the drawn control is smaller, such as the 32px initials circle, a chip or an icon button, the tap area extends around it, and neighboring tap areas never overlap.
+- A link inside a line of text, such as a name in a sentence, keeps its size, as WCAG's target size rule allows. A link on a line of its own inside a row, such as a follow-up's deal, a timeline entry's record or a linked contact, gets a 44px tap area that reaches into the row's padding without moving anything, through the `tap-line` utility in `styles.css`. A tick box's label gives it the same 44px area around the 18px box.
 - Controls that do opposite things, such as Delete and Cancel, sit at least 16px apart on a touch screen.
 - The top bar, the bottom bar, full-screen panels and the floating Log activity button keep clear of a phone's notch, rounded corners and home bar, in both orientations.
 - With a mouse, sizes stay as the chosen design has them, so a laptop looks as it did.

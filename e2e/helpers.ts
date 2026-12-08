@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import type { APIRequest, APIRequestContext, Page } from "@playwright/test";
+import { expect, type APIRequest, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 
 import { STAND_IN_PUBLISHABLE_KEY, TEST_ACCOUNT } from "../scripts/auth-stand-in.mjs";
 import { sqliteUrl } from "../scripts/setup.mjs";
@@ -373,4 +373,123 @@ export async function holdOver(page: Page, name: string, spot: Spot) {
   await page.mouse.move(start.x + 8, start.y + 8, { steps: 3 });
   await page.mouse.move(spot.x, spot.y, { steps: 12 });
   await page.mouse.move(spot.x, spot.y + 1);
+}
+
+type Point = { x: number; y: number };
+
+/**
+ * Sends a touch gesture built in the page, because Playwright's touchscreen only taps.
+ * Every event goes to the element under the first point, as a real touch's do, so dnd-kit's
+ * touch sensor follows it in Chrome and WebKit alike.
+ */
+async function touchGesture(page: Page, points: Point[], holdMs: number) {
+  await page.evaluate(
+    async ({ points, holdMs }) => {
+      const [first] = points;
+      const target = document.elementFromPoint(first.x, first.y);
+      if (!target) throw new Error(`Nothing to touch at ${first.x}, ${first.y}`);
+      const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+      // WebKit has no Touch constructor, only its older document.createTouch and createTouchList.
+      const legacy = document as unknown as {
+        createTouch?: (...args: unknown[]) => Touch;
+        createTouchList?: (...touches: Touch[]) => Touch[];
+      };
+      const makeTouch = (x: number, y: number): Touch =>
+        legacy.createTouch
+          ? legacy.createTouch(window, target, 1, x + scrollX, y + scrollY, x, y)
+          : new Touch({ identifier: 1, target, clientX: x, clientY: y, pageX: x + scrollX, pageY: y + scrollY });
+      const list = (items: Touch[]) => legacy.createTouchList?.(...items) ?? items;
+      const send = (type: string, { x, y }: { x: number; y: number }) => {
+        const touch = makeTouch(x, y);
+        const touches = list(type === "touchend" ? [] : [touch]);
+        target.dispatchEvent(
+          new TouchEvent(type, {
+            touches,
+            targetTouches: touches,
+            changedTouches: list([touch]),
+            bubbles: true,
+            cancelable: true,
+            composed: true,
+          }),
+        );
+      };
+      send("touchstart", first);
+      await pause(holdMs);
+      for (const point of points.slice(1)) {
+        send("touchmove", point);
+        await pause(16);
+      }
+      send("touchend", points[points.length - 1]);
+    },
+    { points, holdMs },
+  );
+}
+
+function pathBetween(from: Point, to: Point, steps: number): Point[] {
+  return Array.from({ length: steps + 1 }, (_, step) => ({
+    x: from.x + ((to.x - from.x) * step) / steps,
+    y: from.y + ((to.y - from.y) * step) / steps,
+  }));
+}
+
+/** Presses and holds past dnd-kit's 250ms, then drags in small moves and lets go. */
+export async function touchHoldAndDrag(page: Page, from: Point, to: Point, { steps = 20, endHoldMs = 300 } = {}) {
+  // A pause at the end, so a drag held by the screen's edge has time to scroll the board.
+  const end = Array.from({ length: Math.ceil(endHoldMs / 16) }, () => ({ ...to }));
+  await touchGesture(page, [...pathBetween(from, to, steps), ...end], 400);
+}
+
+/** A quick swipe with no hold, as a person scrolling or flicking past would make. */
+export async function touchSwipe(page: Page, from: Point, to: Point) {
+  await touchGesture(page, pathBetween(from, to, 8), 30);
+}
+
+/** The middle of an element on screen. */
+export async function middleOf(locator: Locator): Promise<Point> {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
+
+/** Fails if the page itself is wider than the window. Only the pipeline board may scroll sideways. */
+export async function expectNoSidewaysScroll(page: Page) {
+  const widths = await page.evaluate(() => ({
+    page: document.documentElement.scrollWidth,
+    window: document.documentElement.clientWidth,
+  }));
+  expect(widths.page, "The page scrolls sideways").toBeLessThanOrEqual(widths.window);
+}
+
+/**
+ * Fails if anything that can be tapped is under 44 by 44px. A link inside a line of text is
+ * left out, as WCAG's target size rule leaves it out, and a box inside its label is
+ * measured by its label.
+ */
+export async function expectTapTargets(page: Page) {
+  const small = await page.evaluate(() => {
+    const TAPPABLE =
+      'a[href], button, input:not([type="hidden"]), select, textarea, [role="button"], [role="combobox"], [role="menuitem"], [role="menuitemradio"], [role="option"], [role="tab"], [tabindex="0"]';
+    /** Hidden, read only by screen readers, drawn at no size, or a link inside a line of text. */
+    function leftOut(element: HTMLElement) {
+      const style = getComputedStyle(element);
+      if (style.visibility === "hidden" || style.display === "none") return true;
+      if (element.closest("[aria-hidden='true'], .sr-only")) return true;
+      const box = element.getBoundingClientRect();
+      if (box.width === 0 && box.height === 0) return true;
+      return element.tagName === "A" && style.display === "inline";
+    }
+    const found: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>(TAPPABLE)) {
+      if (leftOut(element)) continue;
+      let box = element.getBoundingClientRect();
+      const label = element.closest("label");
+      if (label) box = label.getBoundingClientRect();
+      // Half a pixel either way, for sizes that land between pixels.
+      if (box.width < 43.5 || box.height < 43.5) {
+        const name = element.getAttribute("aria-label") ?? element.textContent?.trim().slice(0, 40) ?? "";
+        found.push(`${element.tagName.toLowerCase()} "${name}" ${Math.round(box.width)}x${Math.round(box.height)}`);
+      }
+    }
+    return found;
+  });
+  expect(small, "Tap targets under 44 by 44px").toEqual([]);
 }

@@ -22,6 +22,12 @@ describe("chooseWorkers", () => {
     expect(chooseWorkers({ cores: 16, memoryGb: 6 })).toBe(2);
   });
 
+  it("allows for WebKit, which needs more memory than Chrome", () => {
+    expect(chooseWorkers({ cores: 16, memoryGb: 8, webkit: true })).toBe(2);
+    expect(chooseWorkers({ cores: 16, memoryGb: 13, webkit: true })).toBe(6);
+    expect(chooseWorkers({ cores: 10, memoryGb: 32, webkit: true })).toBe(6);
+  });
+
   it("always keeps one worker, however small the machine", () => {
     expect(chooseWorkers({ cores: 1, memoryGb: 2 })).toBe(1);
   });

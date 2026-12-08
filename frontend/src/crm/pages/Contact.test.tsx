@@ -142,3 +142,32 @@ describe("who added and changed it", () => {
     expect(details.queryByText("Last changed")).toBeNull();
   });
 });
+
+describe("a contact's page on a phone", () => {
+  it("makes the phone number a tel: link and the email a mailto: link, in every layout (R9)", async () => {
+    show(SAM);
+    await screen.findByRole("region", { name: "Details" });
+    const details = panel("Details");
+    expect(details.getByRole("link", { name: "555-0100" }).getAttribute("href")).toBe("tel:5550100");
+    expect(details.getByRole("link", { name: "sam@harborpine.com" }).getAttribute("href")).toBe(
+      "mailto:sam@harborpine.com",
+    );
+  });
+
+  it("puts Edit and Delete in a More menu beside the title in the compact layout (R7)", async () => {
+    show(SAM);
+    const more = await screen.findByRole("button", { name: "More for Sam Carter" });
+    expect(more.parentElement!.className).toContain("md:hidden");
+    expect(screen.getByRole("button", { name: "Edit" }).parentElement!.className).toContain("max-md:hidden");
+    await user().click(more);
+    await user().click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(await screen.findByRole("dialog", { name: "Edit contact" })).toBeTruthy();
+  });
+
+  it("stacks the details, the deals and the timeline in one column in the compact layout", async () => {
+    show(SAM);
+    const details = (await screen.findByRole("region", { name: "Details" })).parentElement!;
+    expect(details.parentElement!.className).toContain("grid-cols-1");
+    expect(details.parentElement!.className).toContain("lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]");
+  });
+});

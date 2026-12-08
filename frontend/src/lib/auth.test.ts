@@ -6,6 +6,7 @@ import {
   MISMATCH_MESSAGE,
   UNREACHABLE_MESSAGE,
   accessToken,
+  authUrl,
   connectAuth,
   makeAuthClient,
   onSignedOut,
@@ -89,6 +90,14 @@ describe("signing in", () => {
     const [url, init] = sent.mock.calls[0];
     expect(url).toBe(`${import.meta.env.SUPABASE_URL}/auth/v1/token?grant_type=password`);
     expect(init?.headers).toMatchObject({ apikey: import.meta.env.SUPABASE_PUBLISHABLE_KEY });
+  });
+
+  it("signs in at the page's own address when the bundle says same-origin, as the Wi-Fi option builds it", () => {
+    expect(authUrl("same-origin", "http://192.168.1.20:5173")).toBe("http://192.168.1.20:5173/auth/v1");
+    expect(authUrl("same-origin")).toBe(`${window.location.origin}/auth/v1`);
+    expect(authUrl("https://project.supabase.co", "http://192.168.1.20:5173")).toBe(
+      "https://project.supabase.co/auth/v1",
+    );
   });
 
   it("says Supabase can't be reached when it fails", async () => {

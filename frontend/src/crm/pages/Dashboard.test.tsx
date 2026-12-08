@@ -195,3 +195,60 @@ describe("the dashboard", () => {
     expect(await screen.findByTestId("summary")).toBeTruthy();
   });
 });
+
+describe("the dashboard on a phone", () => {
+  const MANY: Figures = {
+    ...FIGURES,
+    follow_ups: {
+      overdue: 0,
+      upcoming: 16,
+      items: Array.from({ length: 16 }, (_, index) => ({
+        ...FOLLOW_UP,
+        id: 100 + index,
+        description: `Call ${index}`,
+      })),
+    },
+  };
+
+  /** The panels' order in the compact layout, from their order classes. */
+  function compactOrder() {
+    const orderOf = (element: Element) => Number(/max-md:order-(\d)/.exec(element.className)?.[1] ?? 99);
+    return [...document.querySelectorAll("[class*='max-md:order-']")]
+      .sort((a, b) => orderOf(a) - orderOf(b))
+      .map((element) => element.getAttribute("aria-label") ?? element.textContent ?? "");
+  }
+
+  it("stacks the panels in H10's order", async () => {
+    show(FIGURES);
+    await screen.findByTestId("summary");
+    const starts = ["Revenue won in November", "Deals won in November", "Follow-ups", "Revenue won, last 12"];
+    const order = compactOrder();
+    starts.forEach((start, index) => expect(order[index].startsWith(start)).toBe(true));
+    expect(order[4].startsWith("New$20,000")).toBe(true);
+    expect(order.slice(5)).toEqual(["Deals won", "Sales funnel", "Recent activity"]);
+  });
+
+  it("gives this month's deals won a row beside the open pipeline and expected revenue", async () => {
+    show(FIGURES);
+    await screen.findByTestId("summary");
+    const row = screen.getByRole("link", { name: /^Deals won in November3/ });
+    expect(row.textContent).toBe("Deals won in November31 last month");
+    expect(row.className).toContain("md:hidden");
+  });
+
+  it("shows the first 5 follow-ups, and Show all shows the rest in place", async () => {
+    show(MANY);
+    await screen.findByTestId("summary");
+    const rows = () => screen.getAllByTestId("follow-up");
+    expect(rows().filter((row) => row.className.includes("max-md:hidden"))).toHaveLength(11);
+    await user().click(screen.getByRole("button", { name: "Show all 16 follow-ups" }));
+    expect(rows().filter((row) => row.className.includes("max-md:hidden"))).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+  });
+
+  it("has no Show all when there are 5 or fewer", async () => {
+    show(FIGURES);
+    await screen.findByTestId("summary");
+    expect(screen.queryByRole("button", { name: /Show all/ })).toBeNull();
+  });
+});

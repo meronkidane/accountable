@@ -13,9 +13,13 @@ const BAND: Dashboard["band"] = [
 ];
 
 function blocks() {
-  return within(screen.getByRole("link", { name: "Open the pipeline" }))
-    .getAllByText(/^(New|Qualified|Proposal|Negotiation)$/)
-    .map((name) => name.parentElement!);
+  return ["new", "qualified", "proposal", "negotiation"].map((stage) => screen.getByTestId(`band-${stage}`));
+}
+
+function listed() {
+  return within(screen.getByTestId("band-list"))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
 }
 
 describe("PipelineBand", () => {
@@ -32,6 +36,21 @@ describe("PipelineBand", () => {
       "Proposal$40,0001 deal",
       "Negotiation$00 deals",
     ]);
+  });
+
+  it("in the compact layout, names each stage's color in a list under a 24px bar, inside the link", () => {
+    renderApp(<PipelineBand stages={BAND} />);
+    expect(listed()).toEqual([
+      "New$120,0004 deals",
+      "Qualified$85,5003 deals",
+      "Proposal$40,0001 deal",
+      "Negotiation$00 deals",
+    ]);
+    expect(screen.getByTestId("band-list").className).toContain("md:hidden");
+    expect(screen.getByTestId("band-new").parentElement!.className).toContain("h-6 min-w-0 gap-0.5 md:h-[76px]");
+    expect(screen.getByRole("link", { name: "Open the pipeline" }).contains(screen.getByTestId("band-list"))).toBe(
+      true,
+    );
   });
 
   it("sizes each stage by its value", () => {

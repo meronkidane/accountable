@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 
-import { DataTable, type TableColumn } from "../../components/DataTable";
+import { DataTable, ItemLines, type TableColumn } from "../../components/DataTable";
 import { PageHeader } from "../../components/PageHeader";
 import { formatDate } from "../../lib/dates";
 import { money } from "../../lib/money";
@@ -20,6 +20,7 @@ export function Organizations() {
       {
         id: "website",
         header: "Website",
+        show: "wide",
         value: (row) => row.website,
         searchable: true,
         cell: (row) =>
@@ -35,7 +36,14 @@ export function Organizations() {
             </a>
           ),
       },
-      { id: "contacts", header: "Contacts", value: (row) => row.contact_count, numeric: true, width: "w-[100px]" },
+      {
+        id: "contacts",
+        header: "Contacts",
+        value: (row) => row.contact_count,
+        numeric: true,
+        width: "w-[100px]",
+        show: "wide",
+      },
       {
         id: "open_deals",
         header: "Open deals",
@@ -54,6 +62,7 @@ export function Organizations() {
       {
         id: "last_activity",
         header: "Last activity",
+        show: "wide",
         value: (row) => row.last_activity,
         numeric: true,
         width: "w-[130px]",
@@ -65,11 +74,14 @@ export function Organizations() {
 
   return (
     <>
-      <PageHeader title="Organizations">
-        <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-          Add organization
-        </button>
-      </PageHeader>
+      <PageHeader
+        title="Organizations"
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
+            Add organization
+          </button>
+        }
+      />
       <DataTable
         noun="organization"
         rows={organizations.data}
@@ -80,6 +92,7 @@ export function Organizations() {
         rowId={(row) => row.id}
         rowName={(row) => row.name}
         rowHref={(row) => `/organizations/${row.id}`}
+        listItem={(row) => <ItemLines name={row.name} details={row.industry} />}
         onAdd={() => setEditing("new")}
         onEdit={setEditing}
         onDelete={setDeleting}

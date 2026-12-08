@@ -357,3 +357,43 @@ describe("a timeline left open past midnight", () => {
     expect(await screen.findByText("Overdue")).toBeTruthy();
   });
 });
+
+describe("the timeline on a phone", () => {
+  it("keeps Log activity a single button that floats at the foot in the compact layout (R8)", async () => {
+    show({ [FIRST_PAGE]: reply([activity(1)]) });
+    const buttons = await screen.findAllByRole("button", { name: "Log activity" });
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0].className).toContain("max-md:fixed");
+    expect(buttons[0].className).toContain("max-md:bottom-[var(--bottom-bar-space)]");
+    expect(screen.getByRole("region", { name: "Timeline" }).className).toContain("max-md:mb-16");
+  });
+
+  it("puts an activity's Edit and Delete in a More menu in the compact layout", async () => {
+    show({ [FIRST_PAGE]: reply([activity(1)]) });
+    const entry = await entryNamed("Activity 1");
+    const more = within(entry).getByRole("button", { name: "More for Activity 1" });
+    expect(more.parentElement!.className).toContain("md:hidden");
+    expect(within(entry).getByRole("button", { name: "Edit Activity 1" }).parentElement!.className).toContain(
+      "max-md:hidden",
+    );
+    await user().click(more);
+    await user().click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  });
+
+  it("has no More menu on a stage change", async () => {
+    show({ [FIRST_PAGE]: reply([STAGE_CHANGE]) });
+    const entry = await entryNamed("Moved from Proposal to Negotiation");
+    expect(within(entry).queryByRole("button")).toBeNull();
+  });
+
+  it("always shows the tick, Edit and Delete, never only on hover, with a 44px tap area on touch (A6)", async () => {
+    show({ [FIRST_PAGE]: reply([activity(1, { follow_up_date: "2026-11-20" })]) });
+    const entry = await entryNamed("Activity 1");
+    const tick = within(entry).getByRole("checkbox");
+    expect(tick.closest("label")!.className).toContain("touch:min-h-11");
+    for (const control of [tick, ...within(entry).getAllByRole("button")]) {
+      expect(control.className).not.toMatch(/opacity-0|invisible/);
+    }
+  });
+});

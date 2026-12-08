@@ -135,3 +135,45 @@ export function setup() {
     stop("Couldn't set up the backend. The first run needs an internet connection.");
   }
 }
+
+/** What the bundle holds as SUPABASE_URL when sign-in goes through the page's own address. */
+export const SAME_ORIGIN = "same-origin";
+
+/**
+ * Vite's server settings. Normally it listens on this computer alone. With the Wi-Fi option it
+ * listens on every IPv4 address, and passes /api and the stand-in's /auth/v1 on to their servers
+ * on 127.0.0.1, with the host set to 127.0.0.1 so the backend's trusted host check is unchanged.
+ * The bundle then signs in at whichever address the phone opened.
+ */
+export function devServer({ wifi, apiPort, supabaseUrl }) {
+  const api = `http://127.0.0.1:${apiPort}`;
+  if (!wifi) return { host: "127.0.0.1", proxy: { "/api": api }, supabaseUrl };
+  return {
+    host: "0.0.0.0",
+    proxy: {
+      "/api": { target: api, changeOrigin: true },
+      "/auth/v1": { target: supabaseUrl, changeOrigin: true },
+    },
+    supabaseUrl: SAME_ORIGIN,
+  };
+}
+
+/** Where Playwright keeps a browser, from what `playwright install --dry-run` prints, or null. */
+export function browserFolder(dryRunOutput) {
+  return /Install location:\s*(\S+)/.exec(dryRunOutput)?.[1] ?? null;
+}
+
+/**
+ * Fetches Playwright's WebKit if it isn't there yet. Only npm test's end-to-end tests need it.
+ * `exists` and `run` are passed in so the tests can stand in for the disk and the download.
+ */
+export function ensureWebKit({ exists = existsSync, run = runSync } = {}) {
+  const cli = path.join(ROOT, "node_modules", "@playwright", "test", "cli.js");
+  const dryRun = run(process.execPath, [cli, "install", "--dry-run", "webkit"], { stdio: "pipe", encoding: "utf8" });
+  const folder = browserFolder(String(dryRun.stdout ?? ""));
+  if (folder && exists(folder)) return;
+  console.log("Fetching Playwright's WebKit for the tests. This needs an internet connection, the first time only.");
+  if (run(process.execPath, [cli, "install", "webkit"]).status !== 0) {
+    stop("Couldn't fetch WebKit for the tests. Check your internet connection and try again.");
+  }
+}

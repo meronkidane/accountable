@@ -26,8 +26,10 @@ function show(route: string) {
   );
 }
 
-function sections() {
-  return within(screen.getByRole("navigation", { name: "Sections" }));
+/** The top bar's sections, shown from the medium layout, or the bottom bar's, in the compact one. */
+function sections(bar: "top" | "bottom" = "top") {
+  const [top, bottom] = screen.getAllByRole("navigation", { name: "Sections" });
+  return within(bar === "top" ? top : bottom);
 }
 
 afterEach(() => {
@@ -61,6 +63,33 @@ describe("the shell around every page", () => {
     expect(sections().getByRole("link", { name: "Contacts" }).getAttribute("aria-current")).toBe("page");
   });
 
+  it("has the same sections in the bottom bar, each named for screen readers", () => {
+    show("/contacts/11");
+    const links = sections("bottom").getAllByRole("link");
+    expect(links.map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")])).toEqual([
+      ["Dashboard", "/"],
+      ["Organizations", "/organizations"],
+      ["Contacts", "/contacts"],
+      ["Deals", "/deals"],
+      ["Pipeline", "/pipeline"],
+    ]);
+    expect(sections("bottom").getByRole("link", { name: "Contacts" }).getAttribute("aria-current")).toBe("page");
+  });
+
+  it("shortens only Organizations, to Orgs, for the smallest phones", () => {
+    show("/");
+    const link = sections("bottom").getByRole("link", { name: "Organizations" });
+    expect(within(link).getByText("Orgs").className).toContain("narrow-phone:inline");
+    expect(within(link).getByText("Organizations").className).toContain("narrow-phone:hidden");
+    expect(sections("bottom").queryAllByText(/^(Dash|Cont|Pipe)$/)).toEqual([]);
+  });
+
+  it("names every section's icon in the top bar, showing only the current one's name below 1280px", () => {
+    show("/contacts");
+    expect(sections().getByText("Contacts").className).toBe("");
+    expect(sections().getByText("Deals").className).toBe("max-xl:sr-only");
+  });
+
   it("shows today's date", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 2, 7, 9, 30));
@@ -77,7 +106,7 @@ describe("the shell around every page", () => {
       const search = screen.getByRole("textbox", { name: "Search" });
       const date = screen.getByText("Mar 7, 2026");
       expect(search.closest("header")).toBe(date.closest("header"));
-      expect(screen.getByRole("navigation", { name: "Sections" }).compareDocumentPosition(search)).toBe(
+      expect(screen.getAllByRole("navigation", { name: "Sections" })[0].compareDocumentPosition(search)).toBe(
         Node.DOCUMENT_POSITION_FOLLOWING,
       );
       expect(search.compareDocumentPosition(date) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

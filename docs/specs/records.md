@@ -89,7 +89,7 @@ Part of [the spec](../spec.md), which holds the problem, the product, the decisi
 - **R6.** Each page's details end with who added the record and when, and who last changed it and when, following [U9](people.md#requirements).
 - **R7.** In the compact layout a record page is one column: the details, then the linked contacts and deals, then the timeline. Edit and Delete move into a More menu beside the page title.
 - **R8.** On a contact's or deal's page in the compact layout, a Log activity button stays at the foot of the screen, above the bottom bar, wherever the page is scrolled to, so logging an activity never means scrolling past the timeline. An organization's page keeps Add contact and Add deal in its details panel.
-- **R9.** In every layout, a contact's phone number is a `tel:` link and an email address is a `mailto:` link, so tapping one starts a call or an email in the device's own apps.
+- **R9.** In every layout, a contact's phone number on their page is a `tel:` link, with only its digits and a leading `+`, and their email address is a `mailto:` link, so tapping one starts a call or an email in the device's own apps. The contacts table shows both as plain text, because a tap on a row opens the contact.
 
 ## Screens
 

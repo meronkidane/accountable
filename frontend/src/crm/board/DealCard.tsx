@@ -1,4 +1,5 @@
-import { memo, type KeyboardEvent, type PointerEvent } from "react";
+import { Ellipsis } from "lucide-react";
+import { memo, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
 import { Link } from "react-router";
 
 import { Chip } from "../../components/Chip";
@@ -7,7 +8,7 @@ import { money } from "../../lib/money";
 import { isLate } from "../deals";
 import type { Deal } from "../queries";
 
-export const CARD_CLASS = "block flex-none rounded-card px-[13px] py-3";
+export const CARD_CLASS = "block rounded-card px-[13px] py-3";
 
 function background(late: boolean) {
   return late ? "bg-late-tint" : "bg-panel";
@@ -43,7 +44,8 @@ function sameContent(a: ContentProps, b: ContentProps) {
 const CardContent = memo(function CardContent({ deal, late }: ContentProps) {
   return (
     <>
-      <div className="num flex items-center justify-between text-[19px] leading-[26px] font-medium tracking-[-0.02em]">
+      {/* Room on the right for the menu button, which sits beside the value. */}
+      <div className="num flex items-center justify-between pr-6 text-[19px] leading-[26px] font-medium tracking-[-0.02em] touch:pr-9">
         <span>{money(deal.value)}</span>
         {late && (
           <span className="flex font-sans">
@@ -62,10 +64,12 @@ const CardContent = memo(function CardContent({ deal, late }: ContentProps) {
   );
 }, sameContent);
 
-/** Picks a card up, by pointer or keyboard. */
-export type GrabHandlers = {
-  onPointerDown: (event: PointerEvent<HTMLElement>) => void;
+/** Picks a card up, by mouse, touch or keyboard, and opens its move menu. The same for every card. */
+export type CardHandlers = {
+  onMouseDown: (event: MouseEvent<HTMLElement>) => void;
+  onTouchStart: (event: TouchEvent<HTMLElement>) => void;
   onKeyDown: (event: KeyboardEvent<HTMLElement>) => void;
+  onMenu: (dealId: number, button: HTMLElement) => void;
 };
 
 type CardProps = {
@@ -76,7 +80,7 @@ type CardProps = {
   landed: boolean;
   /** Pixels up or down, while another card is dragged. */
   offset: number;
-  grab: GrabHandlers;
+  handlers: CardHandlers;
 };
 
 function sameCard(a: CardProps, b: CardProps) {
@@ -85,32 +89,52 @@ function sameCard(a: CardProps, b: CardProps) {
     a.dragging === b.dragging &&
     a.landed === b.landed &&
     a.offset === b.offset &&
-    a.grab === b.grab &&
+    a.handlers === b.handlers &&
     a.deal.id === b.deal.id &&
     a.deal.stage === b.deal.stage &&
     sameContent({ deal: a.deal, late: false }, { deal: b.deal, late: false })
   );
 }
 
-export const DealCard = memo(function DealCard({ deal, today, dragging, landed, offset, grab }: CardProps) {
+/**
+ * The wrapper is what's dragged and measured, and the link inside it opens the deal and picks it up. The menu button sits
+ * beside the link rather than in it, since a button can't go inside a link.
+ */
+export const DealCard = memo(function DealCard({ deal, today, dragging, landed, offset, handlers }: CardProps) {
   const late = isLate(deal, today);
   return (
-    <Link
-      to={`/deals/${deal.id}`}
-      draggable={false}
+    // Held by touch, the card's text can't be selected, so the phone shows no copy menu.
+    <div
       data-deal-id={deal.id}
-      onPointerDown={grab.onPointerDown}
-      onKeyDown={grab.onKeyDown}
-      data-testid="deal-card"
-      data-deal={deal.name}
-      aria-roledescription="draggable deal"
-      aria-describedby="board-instructions"
-      title={`${deal.name}, ${deal.organization_name ?? "no organization"}`}
       style={offset ? { transform: `translateY(${offset}px)` } : undefined}
-      className={`${CARD_CLASS} ${background(late)} cursor-grab ${dragging ? "opacity-0" : ""} ${landed ? "animate-settle" : ""}`}
+      className={`relative flex-none touch-manipulation select-none [-webkit-touch-callout:none] ${dragging ? "opacity-0" : ""} ${landed ? "animate-settle" : ""}`}
     >
-      <CardContent deal={deal} late={late} />
-    </Link>
+      <Link
+        to={`/deals/${deal.id}`}
+        draggable={false}
+        onMouseDown={handlers.onMouseDown}
+        onTouchStart={handlers.onTouchStart}
+        onKeyDown={handlers.onKeyDown}
+        data-testid="deal-card"
+        data-deal={deal.name}
+        aria-roledescription="draggable deal"
+        aria-describedby="board-instructions"
+        title={`${deal.name}, ${deal.organization_name ?? "no organization"}`}
+        className={`${CARD_CLASS} ${background(late)} cursor-grab`}
+      >
+        <CardContent deal={deal} late={late} />
+      </Link>
+      <button
+        type="button"
+        data-move-menu
+        aria-label="Move deal"
+        aria-haspopup="menu"
+        onClick={(event) => handlers.onMenu(deal.id, event.currentTarget)}
+        className="absolute top-2.5 right-2 inline-flex size-7 items-center justify-center rounded-control text-muted hover:bg-page hover:text-ink touch:top-0 touch:right-0 touch:size-11"
+      >
+        <Ellipsis size={16} aria-hidden="true" />
+      </button>
+    </div>
   );
 }, sameCard);
 

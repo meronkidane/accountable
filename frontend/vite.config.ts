@@ -2,12 +2,19 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
-import { missingSetting } from "../scripts/setup.mjs";
+import { devServer, missingSetting } from "../scripts/setup.mjs";
 
 const webPort = Number(process.env.ACCOUNTABLE_WEB_PORT ?? 5173);
 const apiPort = Number(process.env.ACCOUNTABLE_API_PORT ?? 8765);
 // The tests set their own cache so they can't disturb a running copy.
 const cacheDir = process.env.ACCOUNTABLE_VITE_CACHE ?? "node_modules/.vite";
+
+// Set by npm run dev:local -- --wifi, which makes the app reachable from phones on the same Wi-Fi.
+const server = devServer({
+  wifi: process.env.ACCOUNTABLE_WIFI === "1",
+  apiPort,
+  supabaseUrl: process.env.SUPABASE_URL,
+});
 
 // The unit tests never reach Supabase, so any address will do for them.
 const UNIT_TEST_SETTINGS = { SUPABASE_URL: "http://supabase.test", SUPABASE_PUBLISHABLE_KEY: "unit-test-key" };
@@ -15,7 +22,8 @@ const UNIT_TEST_SETTINGS = { SUPABASE_URL: "http://supabase.test", SUPABASE_PUBL
 /** The only settings the browser gets. Everything else in the environment stays out of the bundle. */
 function browserSettings() {
   const env = process.env.VITEST ? { ...UNIT_TEST_SETTINGS, ...process.env } : process.env;
-  const settings = { SUPABASE_URL: env.SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY };
+  const supabaseUrl = process.env.VITEST ? env.SUPABASE_URL : server.supabaseUrl;
+  const settings = { SUPABASE_URL: supabaseUrl, SUPABASE_PUBLISHABLE_KEY: env.SUPABASE_PUBLISHABLE_KEY };
   // npm run dev has already checked these, so this stops a build without them, with the same words.
   const problem = missingSetting(env);
   if (problem) throw new Error(problem);
@@ -29,7 +37,7 @@ export default defineConfig({
   cacheDir,
   define: browserSettings(),
   server: {
-    host: "127.0.0.1",
+    host: server.host,
     port: webPort,
     strictPort: true,
     // This is the address the browser uses, so it guards the customer data. By
@@ -37,7 +45,7 @@ export default defineConfig({
     // the whole repo, database included.
     cors: false,
     fs: { allow: [".", "../node_modules", cacheDir] },
-    proxy: { "/api": `http://127.0.0.1:${apiPort}` },
+    proxy: server.proxy,
   },
   // Listed up front, or Vite finds them during a first visit and reloads the page.
   optimizeDeps: {
@@ -73,7 +81,13 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
       // main.tsx only mounts the app, and the rest are the tests and their helpers.
-      exclude: ["src/main.tsx", "src/**/*.test.{ts,tsx}", "src/test-setup.ts", "src/test-utils.tsx"],
+      exclude: [
+        "src/main.tsx",
+        "src/**/*.test.{ts,tsx}",
+        "src/test-setup.ts",
+        "src/test-utils.tsx",
+        "src/test-screen.ts",
+      ],
       thresholds: { statements: 80, branches: 80, functions: 80, lines: 80 },
     },
   },

@@ -14,11 +14,13 @@ export const MAX_WORKERS = 64;
 // because each worker is a browser, a backend and a Vite server.
 const WORKERS_PER_CORE = 0.6;
 // Each worker adds about 1GB, and the machine needs room for everything else it's doing.
+// A WebKit worker takes about half as much again as a Chrome one.
 const GB_PER_WORKER = 1;
+const GB_PER_WEBKIT_WORKER = 1.5;
 const GB_SET_ASIDE = 4;
 
 /** Starts from cores and memory, so a smaller machine gets fewer workers rather than failures. */
-export function chooseWorkers({ cores, memoryGb, requested }) {
+export function chooseWorkers({ cores, memoryGb, requested, webkit = false }) {
   if (requested) {
     const count = Number(requested);
     if (!Number.isInteger(count) || count < 1 || count > MAX_WORKERS) {
@@ -27,7 +29,7 @@ export function chooseWorkers({ cores, memoryGb, requested }) {
     return count;
   }
   const byCores = Math.floor(cores * WORKERS_PER_CORE);
-  const byMemory = Math.floor((memoryGb - GB_SET_ASIDE) / GB_PER_WORKER);
+  const byMemory = Math.floor((memoryGb - GB_SET_ASIDE) / (webkit ? GB_PER_WEBKIT_WORKER : GB_PER_WORKER));
   return Math.max(1, Math.min(byCores, byMemory, MAX_WORKERS));
 }
 

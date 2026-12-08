@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
-import { DataTable, type TableColumn } from "../../components/DataTable";
+import { DataTable, ItemLines, type TableColumn } from "../../components/DataTable";
 import { PageHeader } from "../../components/PageHeader";
 import { formatDate } from "../../lib/dates";
 import type { AddressChange } from "../../lib/useAddress";
@@ -36,11 +36,12 @@ export function Contacts() {
         searchable: true,
         cell: (row) => row.organization_name ?? <span className="text-muted">None</span>,
       },
-      { id: "job_title", header: "Job title", value: (row) => row.job_title, searchable: true },
+      { id: "job_title", header: "Job title", value: (row) => row.job_title, searchable: true, show: "wide" },
       { id: "email", header: "Email", value: (row) => row.email, searchable: true },
       {
         id: "phone",
         header: "Phone",
+        show: "wide",
         value: (row) => row.phone,
         searchable: true,
         width: "w-[150px]",
@@ -58,6 +59,7 @@ export function Contacts() {
       {
         id: "last_activity",
         header: "Last activity",
+        show: "wide",
         value: (row) => row.last_activity,
         numeric: true,
         width: "w-[130px]",
@@ -75,7 +77,8 @@ export function Contacts() {
   const options: (Status | null)[] = [null, ...STATUS_ORDER];
 
   const filters = (update: (change: AddressChange) => void): ReactNode => (
-    <div role="group" aria-label="Filter by status" className="flex gap-1 rounded-control bg-panel p-1">
+    // Wraps onto a second line on a phone too narrow for all four.
+    <div role="group" aria-label="Filter by status" className="flex w-fit flex-wrap gap-1 rounded-control bg-panel p-1">
       {options.map((option) => {
         const on = option === status;
         return (
@@ -90,7 +93,7 @@ export function Contacts() {
                 address.delete("page");
               })
             }
-            className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold ${on ? "bg-sea-green text-midnight" : "hover:bg-page"}`}
+            className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-semibold touch:h-11 ${on ? "bg-sea-green text-midnight" : "hover:bg-page"}`}
           >
             {option ? capitalize(option) : "All"}
             {contacts.data && <span className="num font-normal">{count(option)}</span>}
@@ -102,11 +105,14 @@ export function Contacts() {
 
   return (
     <>
-      <PageHeader title="Contacts">
-        <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-          Add contact
-        </button>
-      </PageHeader>
+      <PageHeader
+        title="Contacts"
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
+            Add contact
+          </button>
+        }
+      />
       <DataTable
         noun="contact"
         rows={rows}
@@ -117,6 +123,13 @@ export function Contacts() {
         rowId={(row) => row.id}
         rowName={(row) => row.name}
         rowHref={(row) => `/contacts/${row.id}`}
+        listItem={(row) => (
+          <ItemLines
+            name={row.name}
+            chips={<StatusChip status={row.status} />}
+            details={row.organization_name ?? "No organization"}
+          />
+        )}
         onAdd={() => setEditing("new")}
         onEdit={setEditing}
         onDelete={setDeleting}

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { setScreen } from "../../test-utils";
 import type { Dashboard } from "../queries";
 import { DealsWonChart } from "./DealsWonChart";
 import { RevenueChart } from "./RevenueChart";
@@ -254,9 +255,70 @@ describe("SalesFunnel", () => {
     await expectTooltip("$1,573,500", "reached Qualified");
   });
 
+  it("puts a stage name that doesn't fit its segment above its value, in ink, on a narrow phone", () => {
+    setScreen({ layout: "compact", touch: true });
+    giveChartsASize({ width: 260, height: 300 });
+    render(<SalesFunnel stages={FUNNEL} />);
+    const chart = screen.getByRole("img");
+    // New is the widest segment and keeps its name inside; Negotiation's is too narrow.
+    expect(within(chart).getByText("New").getAttribute("text-anchor")).toBe("middle");
+    const negotiation = within(chart).getByText("Negotiation");
+    expect(negotiation.getAttribute("text-anchor")).toBeNull();
+    expect(negotiation.style.fill).toBe("var(--color-ink)");
+    expect(Number(negotiation.getAttribute("x"))).toBe(260 - 152 + 16);
+  });
+
   it("draws nothing until there's room beside it for the figures", () => {
     giveChartsASize({ width: 150, height: 300 });
     render(<SalesFunnel stages={FUNNEL} />);
     expect(screen.getByRole("img").querySelector("svg")).toBeNull();
+  });
+});
+
+describe("charts on smaller screens and touch", () => {
+  it.each(["compact", "medium"] as const)(
+    "label every third month in the %s layout, ending at the current one",
+    (layout) => {
+      setScreen({ layout });
+      render(<RevenueChart months={MONTHS} />);
+      const chart = screen.getByRole("img");
+      for (const label of ["Nov", "Aug", "May", "Feb"]) expect(within(chart).getByText(label)).toBeTruthy();
+      for (const label of ["Oct", "Sep", "Dec"]) expect(within(chart).queryByText(label)).toBeNull();
+    },
+  );
+
+  it("labels the deals-won chart's every third month too", () => {
+    setScreen({ layout: "compact" });
+    render(<DealsWonChart months={MONTHS} />);
+    const chart = screen.getByRole("img");
+    for (const label of ["Nov", "Aug", "May", "Feb"]) expect(within(chart).getByText(label)).toBeTruthy();
+    expect(within(chart).queryByText("Sep")).toBeNull();
+  });
+
+  it("shows a month's figures on a tap, and keeps them until a tap elsewhere (H11)", async () => {
+    setScreen({ layout: "compact", touch: true });
+    render(
+      <>
+        <p>Elsewhere</p>
+        <DealsWonChart months={MONTHS} />
+      </>,
+    );
+    const surface = screen.getByRole("img").querySelector(".recharts-wrapper")!;
+    const at = { clientX: SIZE.width * 0.97, clientY: SIZE.height / 2 };
+    // With touch, moving across the chart shows nothing: only a tap does.
+    fireEvent.mouseMove(surface, at);
+    fireEvent.pointerDown(surface, at);
+    fireEvent.click(surface, at);
+    await expectTooltip("3 deals", "Nov so far");
+    fireEvent.mouseLeave(surface);
+    expect(await expectTooltip("3 deals")).toContain("Nov so far");
+
+    fireEvent.pointerDown(screen.getByText("Elsewhere"));
+    await waitFor(() => expect(document.querySelector(".recharts-tooltip-wrapper")?.textContent ?? "").toBe(""));
+
+    // The next tap on the chart shows it again.
+    fireEvent.pointerDown(surface, at);
+    fireEvent.click(surface, at);
+    await expectTooltip("3 deals", "Nov so far");
   });
 });

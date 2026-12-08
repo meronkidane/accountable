@@ -3,7 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router";
 
 import { Chip } from "../../components/Chip";
-import { DataTable, type TableColumn } from "../../components/DataTable";
+import { DataTable, ItemLines, type TableColumn } from "../../components/DataTable";
 import { PageHeader } from "../../components/PageHeader";
 import { formatDate } from "../../lib/dates";
 import { money } from "../../lib/money";
@@ -45,6 +45,7 @@ export function Deals() {
       {
         id: "main_contact",
         header: "Main contact",
+        show: "wide",
         value: (row) => row.main_contact_name,
         searchable: true,
         cell: (row) => row.main_contact_name ?? none,
@@ -69,6 +70,7 @@ export function Deals() {
       {
         id: "probability",
         header: "Probability",
+        show: "wide",
         value: (row) => row.probability,
         numeric: true,
         width: "w-[110px]",
@@ -77,6 +79,7 @@ export function Deals() {
       {
         id: "expected",
         header: "Expected revenue",
+        show: "wide",
         value: (row) => (["won", "lost"].includes(row.stage) ? null : row.expected_revenue),
         numeric: true,
         width: "w-[150px]",
@@ -119,11 +122,14 @@ export function Deals() {
 
   return (
     <>
-      <PageHeader title="Deals">
-        <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
-          Add deal
-        </button>
-      </PageHeader>
+      <PageHeader
+        title="Deals"
+        actions={
+          <button type="button" className="btn btn-primary" onClick={() => setEditing("new")}>
+            Add deal
+          </button>
+        }
+      />
       <DataTable
         noun="deal"
         rows={rows}
@@ -134,6 +140,25 @@ export function Deals() {
         rowId={(row) => row.id}
         rowName={(row) => row.name}
         rowHref={(row) => `/deals/${row.id}`}
+        rowTone={(row) => (isLate(row, today) ? "late" : undefined)}
+        listItem={(row) => (
+          <ItemLines
+            name={row.name}
+            chips={
+              <>
+                {isLate(row, today) && <Chip tone="alert">Late</Chip>}
+                <StageChip stage={row.stage} />
+              </>
+            }
+            details={
+              <>
+                <span className="min-w-0 flex-1 truncate">{row.organization_name ?? "No organization"}</span>
+                <span className="num flex-none">{money(row.value)}</span>
+                <span className="num flex-none">{formatDate(row.close_date)}</span>
+              </>
+            }
+          />
+        )}
         onAdd={() => setEditing("new")}
         onEdit={setEditing}
         onDelete={setDeleting}

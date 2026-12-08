@@ -9,18 +9,32 @@
 // The database is chosen here, once, because Playwright reads its config again
 // in every worker: a path made there would differ between the servers and the resets.
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { availableParallelism, tmpdir, totalmem } from "node:os";
 import path from "node:path";
 
-import { ROOT, setup, start } from "./setup.mjs";
+import { ROOT, ensureWebKit, setup, start } from "./setup.mjs";
 import { chooseWorkers, testEnv } from "./test-plan.mjs";
-import { readPlaywright, readPytest, readVitest, summarize } from "./test-report.mjs";
+import {
+  changedDuringRun,
+  changedWarning,
+  readPlaywright,
+  readPlaywrightProject,
+  readPytest,
+  readVitest,
+  summarize,
+} from "./test-report.mjs";
 
 setup();
 
 const quick = process.argv.includes("--quick");
+// The end-to-end tests run in Playwright's WebKit as well as Chrome. CI runs --quick, without them.
+if (!quick) ensureWebKit();
+
+/** main runs every test in Chrome at laptop size, and the others the tests tagged @devices. */
+const E2E_PROJECTS = ["main", "phone-chrome", "tablet-chrome", "phone-webkit", "tablet-webkit", "laptop-webkit"];
 const startedAt = performance.now();
 
 let workers;
@@ -29,6 +43,7 @@ try {
     cores: availableParallelism(),
     memoryGb: totalmem() / 2 ** 30,
     requested: process.env.ACCOUNTABLE_TEST_WORKERS,
+    webkit: !quick,
   });
 } catch (error) {
   console.error(error.message);
@@ -106,16 +121,41 @@ const quickChecks = [
 const htmlReport = (project) =>
   process.env.CI ? { ACCOUNTABLE_E2E_HTML: path.join(ROOT, "playwright-report", project) } : {};
 
-function browserLayer(name, project, count) {
-  const file = `${project}.json`;
+function browserLayer(name, projects, count) {
+  const file = `${projects[0]}.json`;
   return {
     name,
+    projects,
     command: node,
-    args: [playwright, "test", `--project=${project}`],
+    args: [playwright, "test", ...projects.map((project) => `--project=${project}`)],
     live: true,
-    env: { ACCOUNTABLE_TEST_WORKERS: String(count), ACCOUNTABLE_E2E_REPORT: report(file), ...htmlReport(project) },
+    env: { ACCOUNTABLE_TEST_WORKERS: String(count), ACCOUNTABLE_E2E_REPORT: report(file), ...htmlReport(projects[0]) },
     read: () => readPlaywright(text(file)),
+    file,
   };
+}
+
+/**
+ * One summary row per project of a run, so a failure on one device is named. A project whose
+ * tests all passed still fails if the run itself failed without any test failing.
+ */
+function rowsPerProject(finishedRun, layer) {
+  let json = null;
+  try {
+    json = text(layer.file);
+  } catch {
+    return [finishedRun];
+  }
+  const rows = layer.projects.map((project, index) => ({
+    ...finishedRun,
+    name: `${layer.name}, ${project}`,
+    results: readPlaywrightProject(json, project, { withRunErrors: index === 0 }),
+  }));
+  const anyFailed = rows.some((row) => row.results.failed > 0);
+  return rows.map((row) => ({
+    ...row,
+    code: row.results.failed > 0 || (finishedRun.code !== 0 && !anyFailed) ? 1 : 0,
+  }));
 }
 
 function run(layer) {
@@ -146,18 +186,37 @@ function run(layer) {
   });
 }
 
+/** Each source file's modification time, tracked or new, so an edit during the run can be named. */
+function sourceTimes() {
+  const listed = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+    cwd: ROOT,
+    encoding: "utf8",
+  });
+  const times = new Map();
+  for (const file of listed.split("\n").filter(Boolean)) {
+    try {
+      times.set(file, statSync(path.join(ROOT, file)).mtimeMs);
+    } catch {
+      // Deleted but still in git's index: missing at both ends counts as unchanged.
+    }
+  }
+  return times;
+}
+
+const timesBefore = sourceTimes();
 const finished = await Promise.all(quickChecks.map(run));
 
 if (!quick) {
   console.log(`\nEnd-to-end tests, on ${workers} ${workers === 1 ? "worker" : "workers"}\n`);
-  finished.push(await run(browserLayer("End-to-end", "main", workers)));
+  const endToEnd = browserLayer("End-to-end", E2E_PROJECTS, workers);
+  finished.push(...rowsPerProject(await run(endToEnd), endToEnd));
 
   console.log("\nSpeed tests, on their own\n");
-  finished.push(await run(browserLayer("Speed", "speed", 1)));
+  finished.push(await run(browserLayer("Speed", ["speed"], 1)));
 }
 
 rmSync(folder, { recursive: true, force: true });
 
 const summary = summarize(finished, performance.now() - startedAt);
-console.log(summary.text);
+console.log(summary.text + changedWarning(changedDuringRun(timesBefore, sourceTimes())));
 process.exit(summary.passed ? 0 : 1);

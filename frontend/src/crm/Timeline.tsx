@@ -6,6 +6,7 @@ import { Chip } from "../components/Chip";
 import { EmptyState } from "../components/EmptyState";
 import { Icon } from "../components/Icon";
 import { LoadFailed } from "../components/LoadFailed";
+import { MoreMenu } from "../components/MoreMenu";
 import { formatDate, formatDateTime } from "../lib/dates";
 import { useToday } from "../lib/useToday";
 import { DeleteActivity } from "./forms/DeleteDialogs";
@@ -40,7 +41,7 @@ function FollowUp({ entry, today }: { entry: TimelineEntry; today: string }) {
   if (!entry.follow_up_date) return null;
   const overdue = !entry.follow_up_done && entry.follow_up_date < today;
   return (
-    <label className="mt-1 flex w-fit items-center gap-2 text-[13px] leading-[18px]">
+    <label className="mt-1 flex w-fit items-center gap-2 text-[13px] leading-[18px] touch:min-h-11">
       <input
         type="checkbox"
         className="tick"
@@ -71,14 +72,25 @@ function Entry({ entry, today, onEdit, onDelete }: EntryProps) {
         <p className="flex flex-wrap items-center gap-x-3 text-[13px] leading-[18px] text-muted">
           <span>{style.label}</span>
           <span className="num text-[12px]">{formatDateTime(entry.at)}</span>
-          <Link to={aboutPath(entry.about)} className="link">
+          <Link to={aboutPath(entry.about)} className="link tap-line">
             {entry.about.name}
           </Link>
         </p>
         <FollowUp entry={entry} today={today} />
       </div>
       {entry.kind === "activity" && (
-        <div className="flex-none whitespace-nowrap">
+        <div className="flex-none md:hidden">
+          <MoreMenu
+            label={`More for ${entry.description}`}
+            items={[
+              { label: "Edit", onSelect: onEdit },
+              { label: "Delete", onSelect: onDelete, destructive: true },
+            ]}
+          />
+        </div>
+      )}
+      {entry.kind === "activity" && (
+        <div className="flex-none whitespace-nowrap max-md:hidden">
           <button type="button" className="icon-btn" aria-label={`Edit ${entry.description}`} onClick={onEdit}>
             <Pencil size={16} aria-hidden="true" />
           </button>
@@ -111,11 +123,18 @@ export function Timeline({ kind, id, logTo, empty }: Props) {
   const entries = [...new Map(all.map((entry) => [`${entry.kind}-${entry.id}`, entry])).values()];
 
   return (
-    <section aria-label="Timeline" className="panel px-[18px] py-4">
+    // With Log activity floating in the compact layout, the page leaves room under the last entry.
+    <section aria-label="Timeline" className={`panel px-4 py-4 md:px-[18px] ${logTo ? "max-md:mb-16" : ""}`}>
       <div className="flex items-center justify-between gap-3">
         <h2>Timeline</h2>
         {logTo && (
-          <button type="button" className="btn btn-primary" onClick={() => setLogging(true)}>
+          // The same button in every layout. In the compact layout it floats across the foot of
+          // the screen, above the bottom bar, wherever the page is scrolled to (R8).
+          <button
+            type="button"
+            className="btn btn-primary max-md:fixed max-md:inset-x-[max(16px,env(safe-area-inset-left))] max-md:bottom-[var(--bottom-bar-space)] max-md:z-20 max-md:h-12 max-md:shadow-popover"
+            onClick={() => setLogging(true)}
+          >
             Log activity
           </button>
         )}

@@ -330,3 +330,23 @@ test("when the browser refuses storage, the app opens on System and the menu sti
   await expectLight(page);
   await expectMarked(page, "System");
 });
+
+test("@devices the menu chooses the theme by touch in every layout, and shows today's date below the wide layout", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "Needs a touch screen");
+  await page.goto("/");
+  await menuButton(page).tap();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  // The top bar has room for the date only in the wide layout, so in the others the menu shows it.
+  await expect(menu.getByTestId("menu-date")).toBeVisible({ visible: page.viewportSize()!.width < 1024 });
+  await expect(menu).toBeInViewport({ ratio: 1 });
+  await themeChoice(page, "Dark").tap();
+  await expectDark(page);
+  await page.keyboard.press("Escape");
+  await menuButton(page).tap();
+  await themeChoice(page, "Light").tap();
+  await expectLight(page);
+});

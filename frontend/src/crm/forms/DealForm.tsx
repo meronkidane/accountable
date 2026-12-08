@@ -218,9 +218,15 @@ function LoadedDealForm(props: LoadedProps) {
       onSubmit={handleSubmit(submit)}
     >
       <Field label="Name" htmlFor="deal-name" error={errors.name?.message}>
-        <input id="deal-name" className="input" aria-invalid={!!errors.name} {...register("name")} />
+        <input
+          id="deal-name"
+          autoCapitalize="sentences"
+          className="input"
+          aria-invalid={!!errors.name}
+          {...register("name")}
+        />
       </Field>
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <Field label="Organization" htmlFor="deal-organization" error={errors.organization_id?.message}>
           <Controller
             control={control}

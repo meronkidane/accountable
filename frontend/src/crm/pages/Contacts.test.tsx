@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { META, mockApi, renderApp, user } from "../../test-utils";
+import { META, mockApi, renderApp, setScreen, user } from "../../test-utils";
 import type { ContactRow, Status } from "../queries";
 import { Contacts } from "./Contacts";
 
@@ -155,5 +155,25 @@ describe("the contacts page", () => {
     fail = false;
     await user().click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("link", { name: "Sam Carter" })).toBeTruthy();
+  });
+});
+
+describe("the contacts page on other screens", () => {
+  it("lists each contact by name, organization and status in the compact layout", async () => {
+    setScreen({ layout: "compact" });
+    show(ROWS);
+    const item = await screen.findByRole("link", { name: /Sam Carter/ });
+    expect(item.textContent).toBe("Sam CarterCustomerHarbor & Pine");
+    expect(screen.getByRole("group", { name: "Filter by status" }).className).toContain("flex-wrap");
+  });
+
+  it("leaves Job title, Phone and Last activity out of the medium layout (T11)", async () => {
+    show(ROWS);
+    await screen.findByRole("table");
+    const wideOnly = screen
+      .getAllByRole("columnheader")
+      .filter((heading) => heading.className.includes("max-lg:hidden"))
+      .map((heading) => heading.textContent);
+    expect(wideOnly).toEqual(["Job title", "Phone", "Last activity"]);
   });
 });

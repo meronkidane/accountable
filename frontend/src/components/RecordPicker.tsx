@@ -65,27 +65,36 @@ export function RecordPicker({ id, label, noun, value, options, placeholder, inv
           <ChevronsUpDown size={15} aria-hidden="true" className="flex-none text-muted" />
         </button>
       </Popover.Trigger>
-      {/* Kept inside the dialog: portaled out of it, the list can't be scrolled with a wheel. */}
+      {/*
+       * Kept inside the dialog: portaled out of it, the list can't be scrolled with a wheel.
+       * In the compact layout it opens over the whole screen, with its search box at the top.
+       */}
       <Popover.Content
         id={contentId}
         align="start"
         sideOffset={4}
-        className="z-50 w-[var(--radix-popover-trigger-width)] rounded-card bg-panel p-1.5 shadow-popover"
+        data-full-screen-compact
+        className="z-50 bg-panel max-md:flex max-md:h-dvh max-md:w-screen max-md:flex-col max-md:px-3 max-md:pt-[max(12px,env(safe-area-inset-top))] max-md:pb-[env(safe-area-inset-bottom)] md:w-[var(--radix-popover-trigger-width)] md:rounded-card md:p-1.5 md:shadow-popover"
       >
-        <Command shouldFilter={false} label={label}>
-          <Command.Input
-            value={search}
-            onValueChange={setSearch}
-            placeholder={`Search ${noun}s`}
-            className="input h-9"
-          />
-          <Command.List className="mt-1 max-h-[220px] overflow-y-auto">
+        <Command shouldFilter={false} label={label} className="flex min-h-0 flex-1 flex-col">
+          <div className="flex flex-none items-center gap-2">
+            <Command.Input
+              value={search}
+              onValueChange={setSearch}
+              placeholder={`Search ${noun}s`}
+              className="input h-9 min-w-0 flex-1"
+            />
+            <button type="button" className="btn btn-secondary md:hidden" onClick={() => setOpen(false)}>
+              Close
+            </button>
+          </div>
+          <Command.List className="mt-1 overflow-y-auto max-md:min-h-0 max-md:flex-1 md:max-h-[220px]">
             {matches.map((option) => (
               <Command.Item
                 key={option.id}
                 value={String(option.id)}
                 onSelect={() => choose(option.id)}
-                className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 data-[selected=true]:bg-page"
+                className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2.5 py-1.5 data-[selected=true]:bg-page touch:min-h-12"
               >
                 <span className="min-w-0 truncate">
                   {option.name}
@@ -101,7 +110,7 @@ export function RecordPicker({ id, label, noun, value, options, placeholder, inv
                   <Command.Item
                     value="add"
                     onSelect={add}
-                    className="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold data-[selected=true]:bg-page"
+                    className="flex cursor-pointer items-center gap-1.5 rounded-md px-2.5 py-1.5 font-semibold data-[selected=true]:bg-page touch:min-h-12"
                   >
                     <Plus size={15} aria-hidden="true" />
                     {search.trim() ? `Add "${search.trim()}"` : `Add ${noun}`}

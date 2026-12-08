@@ -66,7 +66,14 @@ function ContactRecord({ id }: { id: number }) {
                   )}
                 </Detail>
                 <Detail label="Phone">
-                  {record.phone ? <span className="num text-[13px]">{record.phone}</span> : NONE}
+                  {record.phone ? (
+                    // Taps start a call in the phone's own app (R9). The address keeps only digits and +.
+                    <a href={`tel:${record.phone.replace(/[^\d+]/g, "")}`} className="link num text-[13px]">
+                      {record.phone}
+                    </a>
+                  ) : (
+                    NONE
+                  )}
                 </Detail>
               </dl>
               <AddedAndChanged record={record} />

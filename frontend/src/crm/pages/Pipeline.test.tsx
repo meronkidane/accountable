@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { META, mockApi, renderApp, user } from "../../test-utils";
+import { setScreen } from "../../test-screen";
 import type { Deal, Stage } from "../queries";
 import { Pipeline } from "./Pipeline";
 
@@ -70,5 +71,30 @@ describe("the pipeline page", () => {
     fail = false;
     await user().click(screen.getByRole("button", { name: "Try again" }));
     expect((await screen.findByTestId("board-value")).textContent).toBe("$46,000");
+  });
+});
+
+describe("the pipeline page on a phone", () => {
+  it("shows the stage strip above the board in the compact layout, and not in the others (P12)", async () => {
+    setScreen({ layout: "compact", touch: true });
+    show(DEALS);
+    const strip = await screen.findByRole("navigation", { name: "Stages" });
+    expect(within(strip).getAllByRole("button")).toHaveLength(6);
+  });
+
+  it("leaves the strip out in the medium layout", async () => {
+    setScreen({ layout: "medium", touch: true });
+    show(DEALS);
+    await screen.findByRole("region", { name: "Proposal" });
+    expect(screen.queryByRole("navigation", { name: "Stages" })).toBeNull();
+  });
+
+  it("keeps both totals, on a line of their own under the title in the compact layout", async () => {
+    setScreen({ layout: "compact", touch: true });
+    show(DEALS);
+    const value = await screen.findByTestId("board-value");
+    expect(value.textContent).toBe("$46,000");
+    expect(screen.getByTestId("board-expected").textContent).toBe("$14,900");
+    expect(value.closest(".max-md\\:basis-full")).not.toBeNull();
   });
 });

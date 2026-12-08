@@ -25,6 +25,8 @@ type Fixtures = {
   expectConsoleError: (pattern: RegExp) => void;
   /** Runs for every test, failing it on console errors and outside requests. */
   appChecks: WatchState;
+  /** Skips the test in a project with no touch screen. */
+  needsTouch: void;
 };
 
 const APP_URL = `http://127.0.0.1:${stack.webPort}`;
@@ -51,6 +53,11 @@ export const test = base.extend<Fixtures & Options>({
     const context = await requestAs(playwright.request, await workerSession(), baseURL);
     await use(context);
     await context.dispose();
+  },
+
+  needsTouch: async ({ hasTouch }, use, testInfo) => {
+    testInfo.skip(!hasTouch, "Needs a touch screen");
+    await use();
   },
 
   expectConsoleError: async ({ appChecks }, use) => {

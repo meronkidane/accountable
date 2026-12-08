@@ -32,17 +32,24 @@ export function ConfirmDelete({ title, message, checkFailed, confirmLabel, pendi
   return (
     <AlertDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <AlertDialog.Portal>
-        <AlertDialog.Overlay className="fixed inset-0 z-40 grid animate-fade-in place-items-center bg-scrim p-6">
-          <AlertDialog.Content className="w-full max-w-[460px] rounded-panel bg-panel p-6 shadow-dialog">
+        {/* The window less 16px either side on a phone. A long warning scrolls rather than being cut off. */}
+        <AlertDialog.Overlay className="fixed inset-0 z-40 grid animate-fade-in place-items-center bg-scrim p-4 md:p-6">
+          <AlertDialog.Content className="max-h-full w-full max-w-[460px] overflow-y-auto rounded-panel bg-panel p-5 shadow-dialog md:p-6">
             <AlertDialog.Title className="line-clamp-2 text-[20px] leading-7 font-semibold break-words">
               {title}
             </AlertDialog.Title>
             <AlertDialog.Description className="mt-2 min-h-10">
               {message ?? (checkFailed ? CHECK_FAILED : "Checking what's linked…")}
             </AlertDialog.Description>
-            <div className="mt-5 flex justify-end gap-2">
-              <AlertDialog.Cancel className="btn btn-secondary">Cancel</AlertDialog.Cancel>
-              <button type="button" className="btn btn-danger" disabled={pending || message === null} onClick={confirm}>
+            {/* Cancel has the focus when it opens, as Radix gives it. On a phone Delete sits above it, both full width. */}
+            <div className="mt-5 flex flex-col-reverse gap-4 md:flex-row md:justify-end md:gap-2">
+              <AlertDialog.Cancel className="btn btn-secondary max-md:w-full">Cancel</AlertDialog.Cancel>
+              <button
+                type="button"
+                className="btn btn-danger max-md:w-full"
+                disabled={pending || message === null}
+                onClick={confirm}
+              >
                 {confirmLabel}
               </button>
             </div>

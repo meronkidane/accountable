@@ -1,11 +1,11 @@
-import { act, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { Toaster } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { META, mockApi, renderApp, user } from "../../test-utils";
+import { META, mockApi, renderApp, setScreen, user } from "../../test-utils";
 import { STAGES, type Move } from "../deals";
 import { useDeals, useMoveDeal, type Deal, type MoveResult, type Stage } from "../queries";
-import { Board } from "./Board";
+import { Board, PICK_UP } from "./Board";
 
 const TODAY = "2026-11-12";
 
@@ -347,5 +347,72 @@ describe("sending a move", () => {
     expect(await screen.findByText("Couldn't move that deal, so it's back where it was.")).toBeTruthy();
     await waitFor(() => expect(cardNames("New")).toEqual(["Harbor refit", "Dock lights", "Sail loft"]));
     expect(cardNames("Qualified")).toEqual(["Ferry deck"]);
+  });
+});
+
+describe("on phones and tablets", () => {
+  function menuButton(name: string) {
+    return within(card(name).parentElement!).getByRole("button", { name: "Move deal" });
+  }
+
+  it("picks a card up after a 6px mouse move, or a touch held 250ms within 5px", () => {
+    expect(PICK_UP).toEqual({ mouse: { distance: 6 }, touch: { delay: 250, tolerance: 5 } });
+  });
+
+  it("gives every card a Move deal button, beside its link rather than in it", () => {
+    showBoard();
+    const button = menuButton("Dock lights");
+    expect(card("Dock lights").contains(button)).toBe(false);
+    expect(button.getAttribute("aria-haspopup")).toBe("menu");
+  });
+
+  it("opens one menu for the whole board, at the card pressed, and moves the card from it", async () => {
+    const { onMove } = showBoard();
+    await user().click(menuButton("Dock lights"));
+    expect(screen.getAllByRole("menu")).toHaveLength(1);
+    await user().click(screen.getByRole("menuitem", { name: "Qualified" }));
+    expect(onMove).toHaveBeenCalledWith({ dealId: 2, stage: "qualified", beforeDealId: 4 });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+  });
+
+  it("doesn't pick a card up when its menu button is pressed", async () => {
+    const { onMove } = showBoard();
+    const button = menuButton("Harbor refit");
+    button.focus();
+    await press("[Space]");
+    // A picked-up card shows twice: in its place and lifted.
+    expect(screen.getAllByText("Harbor refit")).toHaveLength(1);
+    expect(screen.getByRole("menu", { name: "Move deal" })).toBeTruthy();
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("shows the stage strip only in the compact layout", () => {
+    showBoard();
+    expect(screen.queryByRole("navigation", { name: "Stages" })).toBeNull();
+    setScreen({ layout: "compact" });
+    expect(screen.getByRole("navigation", { name: "Stages" })).toBeTruthy();
+    setScreen({ layout: "medium" });
+    expect(screen.queryByRole("navigation", { name: "Stages" })).toBeNull();
+  });
+
+  it("names the stage nearest the middle of the compact board as it scrolls", () => {
+    setScreen({ layout: "compact" });
+    showBoard();
+    const board = screen.getByTestId("board");
+    const strip = within(screen.getByRole("navigation", { name: "Stages" }));
+    expect(strip.getByRole("button", { name: "New" }).getAttribute("aria-current")).toBe("true");
+    // The board's middle over the Proposal column, as if swiped two stages on.
+    board.getBoundingClientRect = () => rect(2 * COLUMN_WIDTH + 95, 0, 0, 800);
+    fireEvent.scroll(board);
+    expect(strip.getByRole("button", { name: "Proposal" }).getAttribute("aria-current")).toBe("true");
+  });
+
+  it("scrolls the board to a stage when its name is tapped", async () => {
+    setScreen({ layout: "compact" });
+    showBoard();
+    const board = screen.getByTestId("board");
+    const scrolled = vi.spyOn(board, "scrollTo");
+    await user().click(screen.getByRole("button", { name: "Won" }));
+    expect(scrolled).toHaveBeenCalledWith(expect.objectContaining({ behavior: "smooth" }));
   });
 });

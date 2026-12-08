@@ -2,10 +2,11 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Command } from "cmdk";
 import { Search as SearchIcon } from "lucide-react";
 import { Popover } from "radix-ui";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useLocation, useNavigate } from "react-router";
 
 import { api } from "../lib/api";
+import { useLayout } from "../lib/layout";
 
 type Found = { id: number; name: string };
 type FoundWithOrganization = Found & { organization_name: string | null };
@@ -91,7 +92,7 @@ function ResultsList({ results, onChoose }: { results: Results; onChoose: (addre
           key={found.id}
           value={itemValue(key, found.id)}
           onSelect={() => onChoose(`${address}/${found.id}`)}
-          className="flex cursor-pointer items-baseline gap-2 rounded-md px-2.5 py-1.5 data-[selected=true]:bg-page"
+          className="flex cursor-pointer items-baseline gap-2 rounded-md px-2.5 py-1.5 data-[selected=true]:bg-page touch:min-h-11 touch:items-center"
         >
           <span className="min-w-0 truncate">
             <Highlighted name={found.name} text={results.text} />
@@ -105,9 +106,29 @@ function ResultsList({ results, onChoose }: { results: Results; onChoose: (addre
   ));
 }
 
-/** The top bar's search box (N9 to N11). */
-export function Search() {
+/**
+ * In the compact layout, search opens over the whole screen. Whether it's open is kept in the
+ * page's history, so the device's back gesture closes it, and a turn of the device keeps it.
+ */
+function useSearchPanel() {
   const navigate = useNavigate();
+  const location = useLocation();
+  // Only the compact layout has the panel. A window widened with it open keeps the history entry,
+  // so narrowing again reopens it, but meanwhile Escape and choosing a result act as for the box.
+  const compact = useLayout() === "compact";
+  const open = compact && (location.state as { searchPanel?: boolean } | null)?.searchPanel === true;
+  return {
+    open,
+    show: () => navigate(location, { state: { searchPanel: true } }),
+    close: () => navigate(-1),
+    /** Opens a record in place of the open panel, so back returns to the page, not the panel. */
+    leaveFor: (address: string) => navigate(address, { replace: open }),
+  };
+}
+
+/** The top bar's search box (N9 to N11), and in the compact layout its search button. */
+export function Search() {
+  const panel = useSearchPanel();
   const [text, setText] = useState("");
   const [open, setOpen] = useState(false);
   const asked = usePaused(text.trim(), PAUSE_MS);
@@ -145,53 +166,85 @@ export function Search() {
   function choose(address: string) {
     setOpen(false);
     setText("");
-    navigate(address);
+    panel.leaveFor(address);
   }
 
+  // The full-screen panel opens with the keyboard up, ready to type.
+  useEffect(() => {
+    if (panel.open) input.current?.focus();
+  }, [panel.open]);
+
+  function closeOnEscape(event: KeyboardEvent) {
+    if (event.key === "Escape" && panel.open && !showing) panel.close();
+  }
+
+  // The same box in every layout, changed by CSS alone, so a turn never loses what's typed.
+  // In the compact layout it's hidden until the search button opens it over the whole screen.
+  const placed = panel.open
+    ? "max-md:fixed max-md:inset-0 max-md:z-50 max-md:flex max-md:animate-fade-in max-md:flex-col max-md:bg-panel max-md:px-3 max-md:pt-[max(12px,env(safe-area-inset-top))]"
+    : "max-md:hidden";
+
   return (
-    <Command
-      shouldFilter={false}
-      label="Search"
-      value={highlighted}
-      onValueChange={setHighlighted}
-      className="relative"
-    >
-      <Popover.Root open={showing} onOpenChange={setOpen}>
-        <Popover.Anchor asChild>
-          <div className="relative w-[240px]">
-            <SearchIcon size={16} aria-hidden="true" className="absolute top-[11px] left-3 text-muted" />
-            <Command.Input
-              ref={input}
-              value={text}
-              onValueChange={type}
-              onFocus={() => setOpen(true)}
-              placeholder="Search"
-              aria-label="Search"
-              className="input pl-9"
-            />
-          </div>
-        </Popover.Anchor>
-        <Popover.Content
-          align="start"
-          sideOffset={6}
-          // Typing stays in the box while the results are open.
-          onOpenAutoFocus={(event) => event.preventDefault()}
-          onCloseAutoFocus={(event) => event.preventDefault()}
-          onInteractOutside={(event) => {
-            if (event.target instanceof Element && event.target.closest("[cmdk-root]")) event.preventDefault();
-          }}
-          // As tall as the window allows, so all three groups usually show without scrolling.
-          className="z-50 max-h-[calc(var(--radix-popover-content-available-height)-12px)] w-[360px] overflow-y-auto rounded-card bg-panel p-1.5 shadow-popover"
-        >
-          <Command.List>
-            {search.isError ? (
-              <p className="px-2.5 py-2 text-muted">Couldn't search. Try typing again.</p>
-            ) : (
-              search.data && <ResultsList results={search.data} onChoose={choose} />
-            )}
-          </Command.List>
-        </Popover.Content>
-      </Popover.Root>
-    </Command>
+    <>
+      <button type="button" aria-label="Search" onClick={panel.show} className="icon-btn md:hidden">
+        <SearchIcon size={20} aria-hidden="true" />
+      </button>
+      <Command
+        shouldFilter={false}
+        label="Search"
+        value={highlighted}
+        onValueChange={setHighlighted}
+        onKeyDown={closeOnEscape}
+        className={`relative min-w-0 ${placed}`}
+      >
+        <Popover.Root open={showing} onOpenChange={setOpen}>
+          <Popover.Anchor asChild>
+            <div className="flex items-center gap-2">
+              <div className="relative min-w-0 flex-1 md:w-[200px] md:min-w-[120px] md:flex-initial xl:w-[240px]">
+                <SearchIcon
+                  size={16}
+                  aria-hidden="true"
+                  className="absolute top-[11px] left-3 text-muted touch:top-[14px]"
+                />
+                <Command.Input
+                  ref={input}
+                  value={text}
+                  onValueChange={type}
+                  onFocus={() => setOpen(true)}
+                  placeholder="Search"
+                  aria-label="Search"
+                  className="input pl-9"
+                />
+              </div>
+              <button type="button" onClick={panel.close} className="btn btn-secondary md:hidden">
+                Close
+              </button>
+            </div>
+          </Popover.Anchor>
+          <Popover.Content
+            align="start"
+            sideOffset={6}
+            collisionPadding={8}
+            // Typing stays in the box while the results are open.
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            onInteractOutside={(event) => {
+              if (event.target instanceof Element && event.target.closest("[cmdk-root]")) event.preventDefault();
+            }}
+            // As tall as the window allows, so all three groups usually show without scrolling. Over
+            // the whole screen, the results fill it under the box, with no panel of their own.
+            className="z-50 max-h-[calc(var(--radix-popover-content-available-height)-12px)] w-[calc(100vw-24px)] overflow-y-auto rounded-card bg-panel p-1.5 md:w-[360px] md:shadow-popover"
+          >
+            <Command.List>
+              {search.isError ? (
+                <p className="px-2.5 py-2 text-muted">Couldn't search. Try typing again.</p>
+              ) : (
+                search.data && <ResultsList results={search.data} onChoose={choose} />
+              )}
+            </Command.List>
+          </Popover.Content>
+        </Popover.Root>
+      </Command>
+    </>
   );
 }

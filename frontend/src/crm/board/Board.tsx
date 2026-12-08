@@ -2,7 +2,8 @@ import {
   DndContext,
   DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   useDraggable,
   useSensor,
   useSensors,
@@ -21,14 +22,18 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type PointerEvent,
+  type MouseEvent,
+  type TouchEvent,
 } from "react";
 import { flushSync } from "react-dom";
 
+import { useLayout } from "../../lib/layout";
 import { STAGES, columns as toColumns, type Move } from "../deals";
 import type { Deal, Stage } from "../queries";
 import { Column } from "./Column";
-import { DealCardLifted, type GrabHandlers } from "./DealCard";
+import { DealCardLifted, type CardHandlers } from "./DealCard";
+import { MoveMenu, type MenuFor } from "./MoveMenu";
+import { StageStrip } from "./StageStrip";
 
 const CARD_GAP = 8;
 const SETTLE_LIMIT_MS = 200;
@@ -62,8 +67,20 @@ const columnUnderCard: CollisionDetection = ({ collisionRect, droppableRects, dr
   return closest ? [{ id: closest.id, data: { droppableContainer: closest, value: closestDistance } }] : [];
 };
 
-/** Up and down only: nothing on the board scrolls sideways. */
-const AUTO_SCROLL = { threshold: { x: 0, y: 0.2 }, acceleration: 14 };
+/**
+ * What picks a card up. With a mouse, a 6px move, so a click still opens the deal. By touch, a
+ * press held for 250ms within 5px, so a swipe or scroll across the board is never a drag.
+ */
+export const PICK_UP = {
+  mouse: { distance: 6 },
+  touch: { delay: 250, tolerance: 5 },
+};
+
+/**
+ * A card held near the top or bottom scrolls its column, and near the board's left or right
+ * edge scrolls the board toward the next stage.
+ */
+const AUTO_SCROLL = { threshold: { x: 0.15, y: 0.2 }, acceleration: 14 };
 
 type Slot = { id: number; top: number; height: number };
 type Drop = { stage: Stage; beforeId: number | null; place: number };
@@ -132,7 +149,10 @@ type ColumnsProps = {
   drop: Drop | null;
   step: number;
   onAdd: (stage: Stage) => void;
+  onMenu: (dealId: number, button: HTMLElement) => void;
   listRef: (stage: Stage, element: HTMLDivElement | null) => void;
+  boardRef: (element: HTMLDivElement | null) => void;
+  onScroll: () => void;
 };
 
 /** Sits inside DndContext, because useDraggable needs the sensors it provides. */
@@ -146,7 +166,10 @@ function Columns({
   drop,
   step,
   onAdd,
+  onMenu,
   listRef,
+  boardRef,
+  onScroll,
 }: ColumnsProps) {
   // One draggable for the whole board, pointed at a card as it's picked up. A hook
   // per card would make every card re-render each time the drag crosses a column,
@@ -160,28 +183,45 @@ function Columns({
   }, [listeners]);
 
   // The same handlers for every card, so arming one doesn't redraw the others.
-  const grab = useMemo<GrabHandlers>(() => {
-    function arm(card: HTMLElement) {
+  const handlers = useMemo<CardHandlers>(() => {
+    // The handlers are on the card's link. The id is on the wrapper around it, which is what moves.
+    function arm(link: HTMLElement) {
+      const card = link.closest<HTMLElement>("[data-deal-id]")!;
       flushSync(() => setArmedId(Number(card.dataset.dealId)));
       setNodeRef(card);
     }
+    // The menu button belongs to the card, but pressing it never picks the card up.
+    const fromMenu = (event: { target: EventTarget }) =>
+      event.target instanceof Element && event.target.closest("[data-move-menu]") !== null;
     return {
-      onPointerDown(event: PointerEvent<HTMLElement>) {
+      onMouseDown(event: MouseEvent<HTMLElement>) {
+        if (fromMenu(event)) return;
         arm(event.currentTarget);
-        listenersRef.current?.onPointerDown?.(event);
+        listenersRef.current?.onMouseDown?.(event);
+      },
+      onTouchStart(event: TouchEvent<HTMLElement>) {
+        if (fromMenu(event)) return;
+        arm(event.currentTarget);
+        listenersRef.current?.onTouchStart?.(event);
       },
       onKeyDown(event: KeyboardEvent<HTMLElement>) {
-        if (!KEYBOARD_CODES.start.includes(event.code)) return;
+        if (fromMenu(event) || !KEYBOARD_CODES.start.includes(event.code)) return;
         arm(event.currentTarget);
         listenersRef.current?.onKeyDown?.(event);
       },
+      onMenu,
     };
-  }, [setNodeRef]);
+  }, [setNodeRef, onMenu]);
 
+  // Only the board scrolls sideways, never the page. In the compact layout it settles on one
+  // stage at a time, except while a card is held, when snapping would fight the edge scrolling.
   return (
     <div
+      ref={boardRef}
+      onScroll={onScroll}
       data-dragging={draggingId !== null}
-      className="grid min-h-0 flex-1 grid-cols-[repeat(6,minmax(0,1fr))] gap-2 px-5 pb-4"
+      data-testid="board"
+      className="grid min-h-0 flex-1 snap-x snap-mandatory auto-cols-[calc(100vw-40px)] grid-flow-col gap-2 overflow-x-auto overscroll-x-contain scroll-px-4 px-4 pb-4 scrollbar-quiet data-[dragging=true]:snap-none md:snap-none md:grid-flow-row md:grid-cols-[repeat(6,minmax(240px,1fr))] md:scroll-px-5 md:px-5 lg:grid-cols-[repeat(6,minmax(200px,1fr))]"
     >
       {STAGES.map((stage) => (
         <Column
@@ -195,11 +235,57 @@ function Columns({
           step={draggingStage === stage || drop?.stage === stage ? step : 0}
           onAdd={onAdd}
           listRef={listRef}
-          grab={grab}
+          handlers={handlers}
         />
       ))}
     </div>
   );
+}
+
+/**
+ * Which stage the compact board shows, following its scroll, and going to one when its name is
+ * tapped. The stage in view is kept when the device turns or the window resizes.
+ */
+function useStageInView(compact: boolean) {
+  const board = useRef<HTMLDivElement | null>(null);
+  const [inView, setInView] = useState<Stage>("new");
+  const inViewRef = useRef<Stage>("new");
+
+  const columnOf = (stage: Stage) => board.current?.querySelector<HTMLElement>(`[data-stage-column="${stage}"]`);
+
+  const goTo = useCallback((stage: Stage, behavior: ScrollBehavior = "smooth") => {
+    const scroller = board.current;
+    const target = scroller?.querySelector<HTMLElement>(`[data-stage-column="${stage}"]`);
+    if (!scroller || !target) return;
+    const padding = parseFloat(getComputedStyle(scroller).paddingLeft) || 0;
+    scroller.scrollTo({ left: target.offsetLeft - padding, behavior });
+  }, []);
+
+  function followScroll() {
+    const scroller = board.current;
+    if (!scroller) return;
+    const middle = scroller.getBoundingClientRect().left + scroller.clientWidth / 2;
+    const nearest = STAGES.reduce((best, stage) => {
+      const box = columnOf(stage)?.getBoundingClientRect();
+      const bestBox = columnOf(best)?.getBoundingClientRect();
+      if (!box || !bestBox) return best;
+      const distance = (rect: DOMRect) => Math.abs(rect.left + rect.width / 2 - middle);
+      return distance(box) < distance(bestBox) ? stage : best;
+    }, inViewRef.current);
+    inViewRef.current = nearest;
+    setInView(nearest);
+  }
+
+  // A turn or resize changes every column's width, so the stage that was in view is brought back.
+  useLayoutEffect(() => {
+    if (compact) goTo(inViewRef.current, "instant");
+  }, [compact, goTo]);
+
+  const boardRef = useCallback((element: HTMLDivElement | null) => {
+    board.current = element;
+  }, []);
+
+  return { boardRef, inView, goTo, followScroll };
 }
 
 type Props = {
@@ -220,6 +306,10 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lists = useRef(new Map<Stage, HTMLDivElement>());
   const slots = useRef(new Map<Stage, Slot[]>());
+  const [menuFor, setMenuFor] = useState<MenuFor | null>(null);
+  const openMenu = useCallback((dealId: number, button: HTMLElement) => setMenuFor({ dealId, button }), []);
+  const compact = useLayout() === "compact";
+  const { boardRef, inView, goTo, followScroll } = useStageInView(compact);
 
   const listRef = useCallback((stage: Stage, element: HTMLDivElement | null) => {
     if (element) lists.current.set(stage, element);
@@ -267,7 +357,8 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
   }, []);
 
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: PICK_UP.mouse }),
+    useSensor(TouchSensor, { activationConstraint: PICK_UP.touch }),
     // Smooth scrolling would still be moving when the next arrow press measures the column.
     useSensor(KeyboardSensor, {
       coordinateGetter: stepByPlace,
@@ -361,6 +452,7 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
         Press Space to pick up a deal, use the arrow keys to move it, and press Space to drop it. Press Enter to open
         it.
       </p>
+      {compact && <StageStrip current={inView} onChoose={goTo} />}
       <Columns
         columns={columns}
         today={today}
@@ -371,8 +463,12 @@ export function Board({ deals, today, onMove, onAdd }: Props) {
         drop={drop}
         step={step}
         onAdd={onAdd}
+        onMenu={openMenu}
         listRef={listRef}
+        boardRef={boardRef}
+        onScroll={followScroll}
       />
+      <MoveMenu columns={columns} menuFor={menuFor} onMove={onMove} onClose={() => setMenuFor(null)} />
       <DragOverlay dropAnimation={null}>{activeDeal && <DealCardLifted deal={activeDeal} today={today} />}</DragOverlay>
     </DndContext>
   );

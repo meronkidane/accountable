@@ -2,17 +2,32 @@ import { Pencil, Trash2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 
+import { MoreMenu } from "../components/MoreMenu";
 import { PageHeader } from "../components/PageHeader";
 import { formatDate } from "../lib/dates";
 import type { Recorded } from "./queries";
 
 type HeaderProps = { title: string; chips?: ReactNode; onEdit: () => void; onDelete: () => void };
 
+/** The record's title with its chips, and Edit and Delete: as buttons, or in a More menu beside the title in the compact layout (R7). */
 export function RecordHeader({ title, chips, onEdit, onDelete }: HeaderProps) {
   return (
-    <PageHeader title={title}>
+    <PageHeader
+      title={title}
+      actions={
+        <div className="md:hidden">
+          <MoreMenu
+            label={`More for ${title}`}
+            items={[
+              { label: "Edit", onSelect: onEdit },
+              { label: "Delete", onSelect: onDelete, destructive: true },
+            ]}
+          />
+        </div>
+      }
+    >
       {chips}
-      <div className="ml-auto flex flex-none gap-2">
+      <div className="ml-auto flex flex-none gap-2 max-md:hidden">
         <button type="button" className="btn btn-secondary bg-panel" onClick={onEdit}>
           <Pencil size={15} aria-hidden="true" />
           Edit
@@ -26,10 +41,17 @@ export function RecordHeader({ title, chips, onEdit, onDelete }: HeaderProps) {
   );
 }
 
+/**
+ * Wide: the details and linked records in a narrow column, the timeline beside them. Medium:
+ * the details beside the linked records, the timeline across the width under them. Compact:
+ * one column, in that order (R7).
+ */
 export function RecordColumns({ side, children }: { side: ReactNode; children: ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,380px)_minmax(0,1fr)] items-start gap-3 px-5 pb-4">
-      <div className="flex min-w-0 flex-col gap-3">{side}</div>
+    <div className="grid grid-cols-1 items-start gap-3 px-4 pb-4 md:px-5 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)]">
+      <div className="flex min-w-0 flex-col gap-3 md:grid md:grid-cols-2 md:items-start md:[&>:first-child]:row-span-4 lg:flex lg:items-stretch">
+        {side}
+      </div>
       <div className="min-w-0">{children}</div>
     </div>
   );
@@ -37,7 +59,7 @@ export function RecordColumns({ side, children }: { side: ReactNode; children: R
 
 export function SidePanel({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section aria-label={title} className="panel px-[18px] py-4">
+    <section aria-label={title} className="panel px-4 py-4 md:px-[18px]">
       <div className="flex items-center justify-between gap-3">
         <h2>{title}</h2>
         {action}
@@ -69,7 +91,7 @@ export function LinkedList({
       {items.map((item) => (
         <li key={item.key} className="flex items-center justify-between gap-3 py-1.5">
           <div className="min-w-0">
-            <Link to={item.to} className="link block truncate font-medium">
+            <Link to={item.to} className="link block truncate font-medium tap-line">
               {item.name}
             </Link>
             {item.hint && <div className="truncate text-[13px] leading-[18px] text-muted">{item.hint}</div>}

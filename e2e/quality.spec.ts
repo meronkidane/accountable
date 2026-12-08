@@ -49,10 +49,10 @@ async function useMode(page: Page, mode: (typeof MODES)[number]) {
   if (mode === "dark") await page.addInitScript(() => localStorage.setItem("accountable-mode", "dark"));
 }
 
-async function tabThrough(page: Page, presses: number) {
+async function tabThrough(page: Page, presses: number, key = "Tab") {
   const reached = new Set<string>();
   for (let press = 0; press < presses; press += 1) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(key);
     const focused = await page.evaluate(() => {
       const element = document.activeElement as HTMLElement | null;
       if (!element || element === document.body) return null;
@@ -70,10 +70,13 @@ async function tabThrough(page: Page, presses: number) {
 }
 
 for (const mode of MODES) {
-  test(`a walk through every screen and main action logs no console errors in ${mode} mode`, async ({
+  // Also in WebKit at laptop size. The phones and tablets watch the console in layouts.spec.ts and touch.spec.ts.
+  test(`@devices a walk through every screen and main action logs no console errors in ${mode} mode`, async ({
     page,
     request,
+    hasTouch,
   }) => {
+    test.skip(hasTouch, "The touch projects walk every screen in layouts.spec.ts and touch.spec.ts");
     await useMode(page, mode);
     const walked = `Walked ${mode}`;
     const { deal, contact, organization } = await addLinkedDeal(request, walked);
@@ -189,6 +192,60 @@ async function lineFrames(page: Page) {
   await page.getByRole("navigation", { name: "Sections" }).getByRole("link", { name: "Dashboard" }).click();
   return frames;
 }
+
+test.describe("in the compact layout, by keyboard @devices", () => {
+  test.beforeEach(({ page, hasTouch, browserName }) => {
+    test.skip(hasTouch, "Tab needs a keyboard; the touch projects have the touch tests");
+    // Safari, and so WebKit, moves Tab between form fields only unless the person turns on its setting.
+    test.skip(browserName === "webkit", "WebKit's Tab skips links and buttons by default");
+    return page.setViewportSize({ width: 390, height: 844 });
+  });
+
+  test("the bottom bar, the More menus and the card's menu are reached by Tab, with a focus ring (Q2, Q3)", async ({
+    page,
+    request,
+  }) => {
+    await page.goto("/organizations");
+    await expect(page.getByRole("list", { name: "Organizations" }).getByRole("listitem").first()).toBeVisible();
+    const list = await tabThrough(page, 12);
+    for (const name of ["BUTTON Search", "BUTTON Account menu"]) expect([...list], name).toContain(name);
+    expect([...list].some((name) => name.startsWith("BUTTON More for "))).toBe(true);
+    expect([...list].some((name) => name.startsWith("BUTTON Sort by "))).toBe(true);
+
+    // A More menu opens and works from the keyboard.
+    const more = page.getByRole("button", { name: /^More for / }).first();
+    await more.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", { name: "Edit" })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(more).toBeFocused();
+
+    // The bottom bar comes last on the page, so it's reached backwards from the start.
+    await page.reload();
+    await expect(page.getByRole("button", { name: /^More for / }).first()).toBeVisible();
+    const bar = await tabThrough(page, 5, "Shift+Tab");
+    for (const name of ["A Dashboard", "A Organizations", "A Contacts", "A Deals", "A Pipeline"]) {
+      expect([...bar], name).toContain(name);
+    }
+
+    const { id } = (await (await request.get("/api/contacts")).json())[0];
+    await page.goto(`/contacts/${id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const recordPage = await tabThrough(page, 12);
+    expect([...recordPage].some((name) => name.startsWith("BUTTON More for "))).toBe(true);
+
+    await page.goto("/pipeline");
+    await expect(page.locator("[data-deal]").first()).toBeVisible();
+    const board = await tabThrough(page, 20);
+    expect([...board]).toContain("BUTTON Move deal");
+    const menu = page.getByRole("button", { name: "Move deal" }).first();
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeFocused();
+  });
+});
 
 test("the revenue line draws in on load", async ({ page }) => {
   expect((await lineFrames(page)).length).toBeGreaterThan(1);

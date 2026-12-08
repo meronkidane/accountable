@@ -678,3 +678,96 @@ test.describe("the edges of a table", () => {
     await expect(bodyRows(page)).toHaveCount(1);
   });
 });
+
+test.describe("on phones and tablets @devices", () => {
+  test.beforeEach(emptyDatabase);
+
+  function layoutOf(page: Page) {
+    const width = page.viewportSize()!.width;
+    return width < 768 ? "compact" : width < 1024 ? "medium" : "wide";
+  }
+
+  test("the compact layout lists each record with its fields, and the Sort menu covers every column (T10)", async ({
+    page,
+    request,
+  }) => {
+    test.skip(layoutOf(page) !== "compact", "The list is the compact layout's");
+    const harbor = await addOrganization(request, "Harbor & Pine", { industry: "Retail" });
+    await addOrganization(request, "Alder Works", { industry: "Timber" });
+    await addContact(request, "Sam Carter", harbor.id, { status: "customer" });
+
+    await page.goto("/organizations");
+    const list = page.getByRole("list", { name: "organizations" });
+    await expect(list.getByRole("listitem")).toHaveCount(2);
+    await expect(list.getByRole("listitem").first()).toContainText("Alder Works");
+    await expect(list.getByRole("listitem").first()).toContainText("Timber");
+    await expect(page.locator("table")).toHaveCount(0);
+
+    // A column only the wide table shows can still be sorted on.
+    await page.getByRole("button", { name: /^Sort by Name/ }).click();
+    for (const name of ["Name", "Industry", "Website", "Contacts", "Open deals", "Open value", "Last activity"]) {
+      await expect(page.getByRole("menuitemcheckbox", { name: new RegExp(`^${name}`) })).toBeVisible();
+    }
+    await page.getByRole("menuitemcheckbox", { name: /^Contacts/ }).click();
+    await expect(page).toHaveURL(/sort=contacts/);
+    await expect(list.getByRole("listitem").first()).toContainText("Alder Works");
+    await page.getByRole("button", { name: /^Sort by Contacts/ }).click();
+    await page.getByRole("menuitemcheckbox", { name: /^Contacts/ }).click();
+    await expect(page).toHaveURL(/sort=contacts&dir=desc/);
+    await expect(list.getByRole("listitem").first()).toContainText("Harbor & Pine");
+
+    await page.goto("/contacts");
+    const contact = page.getByRole("list", { name: "contacts" }).getByRole("listitem").first();
+    await expect(contact).toContainText("Sam Carter");
+    await expect(contact).toContainText("Customer");
+    await expect(contact).toContainText("Harbor & Pine");
+  });
+
+  test("the medium layout's tables leave out the columns only the wide one shows (T11)", async ({ page, request }) => {
+    test.skip(layoutOf(page) !== "medium", "The medium table is the medium layout's");
+    await addLinkedDeal(request, "Seed");
+    const shown = async (path: string, visible: string[], hidden: string[]) => {
+      await page.goto(path);
+      await expect(bodyRows(page).first()).toBeVisible();
+      for (const name of visible) await expect(page.getByRole("columnheader", { name }), name).toBeVisible();
+      for (const name of hidden) await expect(page.getByRole("columnheader", { name }), name).toBeHidden();
+    };
+    await shown(
+      "/organizations",
+      ["Name", "Industry", "Open deals", "Open value"],
+      ["Website", "Contacts", "Last activity"],
+    );
+    await shown("/contacts", ["Name", "Organization", "Email", "Status"], ["Job title", "Phone", "Last activity"]);
+    await shown(
+      "/deals",
+      ["Name", "Organization", "Stage", "Value", "Close date"],
+      ["Main contact", "Probability", "Expected revenue"],
+    );
+  });
+
+  test("a contact's phone and email open the phone's dialler and mail app (R9)", async ({ page, request }) => {
+    const organization = await addOrganization(request, "Harbor & Pine");
+    const contact = await addContact(request, "Sam Carter", organization.id, {
+      phone: "+1 (555) 010-0100",
+      email: "sam@harborpine.com",
+    });
+    await page.goto(`/contacts/${contact.id}`);
+    const details = page.getByRole("region", { name: "Details" });
+    await expect(details.getByRole("link", { name: "+1 (555) 010-0100" })).toHaveAttribute("href", "tel:+15550100100");
+    await expect(details.getByRole("link", { name: "sam@harborpine.com" })).toHaveAttribute(
+      "href",
+      "mailto:sam@harborpine.com",
+    );
+  });
+
+  test("a record's Edit and Delete sit in its More menu in the compact layout (R7)", async ({ page, request }) => {
+    test.skip(layoutOf(page) !== "compact", "The More menu is the compact layout's");
+    const organization = await addOrganization(request, "Harbor & Pine");
+    await page.goto(`/organizations/${organization.id}`);
+    await expect(page.getByRole("button", { name: "Edit", exact: true })).toBeHidden();
+    await page.getByRole("button", { name: "More for Harbor & Pine" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete organization" }).click();
+    await expect(heading(page, "Organizations")).toBeVisible();
+  });
+});

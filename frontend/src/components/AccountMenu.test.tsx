@@ -1,4 +1,4 @@
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { accessToken } from "../lib/auth";
@@ -15,7 +15,7 @@ function menuButton() {
 }
 
 /** Renders the menu, once the stored sign-in has been read. */
-async function renderMenu(ui = <AccountMenu />) {
+async function renderMenu(ui = <AccountMenu today="Mar 7, 2026" />) {
   renderApp(ui);
   return screen.findByRole("button", { name: "Account menu" });
 }
@@ -51,6 +51,13 @@ describe("AccountMenu", () => {
     await renderMenu();
     signInForTests(sessionFor({ id: "sam-id", email: "sam@example.com" }));
     await waitFor(() => expect(menuButton().textContent).toBe("S"));
+  });
+
+  it("shows today's date at its top, for the layouts whose top bar has no room for it", async () => {
+    await renderMenu();
+    const date = within(await openMenu()).getByTestId("menu-date");
+    expect(date.textContent).toBe("Mar 7, 2026");
+    expect(date.className).toContain("lg:hidden");
   });
 
   it("shows the person's name and email, the theme choices and Sign out", async () => {
@@ -128,7 +135,7 @@ describe("AccountMenu", () => {
     await renderMenu(
       <>
         <p>Elsewhere</p>
-        <AccountMenu />
+        <AccountMenu today="Mar 7, 2026" />
       </>,
     );
     await openMenu();

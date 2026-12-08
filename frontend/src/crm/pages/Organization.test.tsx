@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CHANGED_RECORD, META, SAMPLE_RECORD, mockApi, renderApp, user } from "../../test-utils";
+import { setScreen } from "../../test-screen";
 import type { OrganizationDetail } from "../queries";
 import { Organization } from "./Organization";
 
@@ -149,5 +150,26 @@ describe("who added and changed it", () => {
     const details = within(screen.getByRole("region", { name: "Details" }));
     expect(details.getByText("Sample data, Oct 31, 2026")).toBeTruthy();
     expect(details.queryByText("Last changed")).toBeNull();
+  });
+});
+
+describe("an organization's page on a phone", () => {
+  it("puts Edit and Delete in a More menu beside the title in the compact layout (R7)", async () => {
+    setScreen({ layout: "compact", touch: true });
+    show(HARBOR);
+    const more = await screen.findByRole("button", { name: "More for Harbor & Pine" });
+    await user().click(more);
+    expect(screen.getByRole("menuitem", { name: "Edit" })).toBeTruthy();
+    await user().click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(await screen.findByRole("alertdialog", { name: "Delete Harbor & Pine?" })).toBeTruthy();
+  });
+
+  it("keeps Add contact and Add deal in their panels, with no Log activity button (R8)", async () => {
+    setScreen({ layout: "compact", touch: true });
+    show(HARBOR);
+    await screen.findByRole("heading", { level: 1, name: "Harbor & Pine" });
+    expect(panel("Contacts").getByRole("button", { name: "Add contact" })).toBeTruthy();
+    expect(panel("Deals").getByRole("button", { name: "Add deal" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Log activity" })).toBeNull();
   });
 });

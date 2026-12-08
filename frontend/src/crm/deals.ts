@@ -99,3 +99,30 @@ export function applyMove(deals: Deal[], move: Move, usual: Meta["stages"], toda
 
   return deals.map((deal) => placed.get(deal.id) ?? deal);
 }
+
+/** Where a deal is in its column, for its card's menu. */
+function placeOf(columnsByStage: Record<Stage, Deal[]>, dealId: number) {
+  const stage = STAGES.find((item) => columnsByStage[item].some((deal) => deal.id === dealId));
+  if (!stage) return null;
+  const column = columnsByStage[stage];
+  return { stage, column, index: column.findIndex((deal) => deal.id === dealId) };
+}
+
+/** Swaps the deal with the card above it, or null at the top. */
+export function moveUp(columnsByStage: Record<Stage, Deal[]>, dealId: number): Move | null {
+  const place = placeOf(columnsByStage, dealId);
+  if (!place || place.index === 0) return null;
+  return { dealId, stage: place.stage, beforeDealId: place.column[place.index - 1].id };
+}
+
+/** Swaps the deal with the card below it, or null at the bottom. */
+export function moveDown(columnsByStage: Record<Stage, Deal[]>, dealId: number): Move | null {
+  const place = placeOf(columnsByStage, dealId);
+  if (!place || place.index === place.column.length - 1) return null;
+  return { dealId, stage: place.stage, beforeDealId: place.column[place.index + 2]?.id ?? null };
+}
+
+/** Puts the deal at the top of another stage's column, as every move but a drop does. */
+export function moveToStage(columnsByStage: Record<Stage, Deal[]>, dealId: number, stage: Stage): Move {
+  return { dealId, stage, beforeDealId: columnsByStage[stage][0]?.id ?? null };
+}

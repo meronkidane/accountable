@@ -110,7 +110,13 @@ export function ContactForm(props: Props) {
       onSubmit={handleSubmit(submit)}
     >
       <Field label="Name" htmlFor="contact-name" error={errors.name?.message}>
-        <input id="contact-name" className="input" aria-invalid={!!errors.name} {...register("name")} />
+        <input
+          id="contact-name"
+          autoCapitalize="sentences"
+          className="input"
+          aria-invalid={!!errors.name}
+          {...register("name")}
+        />
       </Field>
       <Field label="Organization" htmlFor="contact-organization" error={errors.organization_id?.message}>
         <Controller
@@ -134,12 +140,20 @@ export function ContactForm(props: Props) {
           )}
         />
       </Field>
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <Field label="Email" htmlFor="contact-email" error={errors.email?.message}>
-          <input id="contact-email" className="input" aria-invalid={!!errors.email} {...register("email")} />
+          <input
+            id="contact-email"
+            type="email"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="input"
+            aria-invalid={!!errors.email}
+            {...register("email")}
+          />
         </Field>
         <Field label="Phone" htmlFor="contact-phone" error={errors.phone?.message}>
-          <input id="contact-phone" className="input" {...register("phone")} />
+          <input id="contact-phone" type="tel" className="input" {...register("phone")} />
         </Field>
         <Field label="Job title" htmlFor="contact-job-title" error={errors.job_title?.message}>
           <input id="contact-job-title" className="input" {...register("job_title")} />

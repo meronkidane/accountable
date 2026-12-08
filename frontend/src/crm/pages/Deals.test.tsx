@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { META, mockApi, renderApp, user } from "../../test-utils";
+import { META, mockApi, renderApp, setScreen, user } from "../../test-utils";
 import type { Deal, Stage } from "../queries";
 import { Deals } from "./Deals";
 
@@ -177,5 +177,33 @@ describe("the deals page", () => {
     fail = false;
     await user().click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByRole("link", { name: "Annual support" })).toBeTruthy();
+  });
+});
+
+describe("the deals page on other screens", () => {
+  it("lists each deal with its organization, stage, value and close date in the compact layout", async () => {
+    setScreen({ layout: "compact" });
+    show([WON]);
+    const item = await screen.findByRole("link", { name: /Fit-out/ });
+    expect(item.textContent).toBe("Fit-outWonNo organization$20,000Jun 30, 2999");
+  });
+
+  it("gives a late deal's item the Late chip and the late tint", async () => {
+    setScreen({ layout: "compact" });
+    show(ROWS);
+    const late = (await screen.findByRole("link", { name: /Annual support/ })).closest("li")!;
+    expect(within(late).getByText("Late")).toBeTruthy();
+    expect(late.dataset.tone).toBe("late");
+    expect(screen.getByRole("link", { name: /Fit-out/ }).closest("li")!.dataset.tone).toBeUndefined();
+  });
+
+  it("leaves Main contact, Probability and Expected revenue out of the medium layout (T11)", async () => {
+    show(ROWS);
+    await screen.findByRole("table");
+    const wideOnly = screen
+      .getAllByRole("columnheader")
+      .filter((heading) => heading.className.includes("max-lg:hidden"))
+      .map((heading) => heading.textContent);
+    expect(wideOnly).toEqual(["Main contact", "Probability", "Expected revenue"]);
   });
 });

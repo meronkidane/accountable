@@ -53,7 +53,7 @@ The right column is 396px wide and the left takes the rest, with 12px gaps. Unde
 
 In this narrow column, a follow-up shows its action and a link to its contact or deal, with the organization left out. An activity shows the link and the time on its second line.
 
-From 1024 to 1279px the wide layout keeps its two columns, with the right column at 320px, and the page scrolls when it must. On a monitor wider than 1600px the dashboard stays 1600px wide, in the middle.
+From 1024 to 1279px the wide layout keeps its two columns, with the right column at 320px, and the pipeline band moves under Open pipeline and Expected revenue, across the strip's full width, so its blocks keep room for their labels. The page scrolls when it must. On a monitor wider than 1600px the dashboard stays 1600px wide, in the middle.
 
 ### Medium
 
@@ -62,7 +62,8 @@ Dashboard   6 follow-ups overdue and 5 deals running late.
 +-----------------------------------------------------+
 | Revenue won in October   (full width)               |
 +-----------------------------------------------------+
-| Open pipeline   Expected revenue   [New|Qual|Pro|Neg]|
+| Open pipeline   Expected revenue                    |
+| [New        |Qualified     |Proposal   |Negotiation] |
 +--------------------------+--------------------------+
 | Follow-ups               | Recent activity          |
 +--------------------------+--------------------------+
@@ -70,7 +71,7 @@ Dashboard   6 follow-ups overdue and 5 deals running late.
 +--------------------------+--------------------------+
 ```
 
-The revenue chart and the strip run the full width, then Follow-ups and Recent activity side by side, each scrolling by itself at 360px tall, then the two smaller charts side by side. The page scrolls.
+The revenue chart and the strip run the full width, with the pipeline band under the two figures, then Follow-ups and Recent activity side by side, each scrolling by itself at 360px tall, then the two smaller charts side by side, with the funnel's line under its title rather than beside it, as below 1280px in the wide layout too. The page scrolls.
 
 ### Compact
 
@@ -113,5 +114,5 @@ The summary line wraps, at Instrument Serif 20/28. The revenue figure leads the 
 - **Pipeline band:** compact blocks, 76px tall, sized by value with 2px gaps. A small stage keeps a minimum width so its label still fits.
 - **All charts:** one axis per chart, so revenue and deal count are never on the same one. Quiet horizontal grid lines only, in the Grid line token. Direct labels on the current month only, which is usually the highest in the sample data. Text is in ink, never the series color. Each chart has a tooltip on hover and on tap.
 - **Money on axes:** shortened with the currency, such as `$40k` and `$1.2M`.
-- **In the compact and medium layouts:** the line and bar charts keep all 12 months, labeling every third month and the current one, and the line chart is 200px tall in the compact layout. The money axis keeps three or four ticks. The funnel spans the panel, with its values in a 96px column on the right, and a stage name that doesn't fit its segment sits left of the value instead, in ink. In the compact layout the pipeline band becomes one bar 24px tall, still in four blocks sized by value, with a list under it giving each stage's color as a small swatch beside its name, then its value and deal count, so every color has its stage's name beside it. The bar and list link to the Pipeline as the band does.
+- **In the compact and medium layouts:** the line and bar charts keep all 12 months, labeling every third month and the current one, and the line chart is 200px tall in the compact layout. The money axis keeps three or four ticks. The funnel spans the panel, with its values in a 96px column on the right and the shares carried forward beside them, and a stage name that doesn't fit its segment sits above its value instead, in ink at 12px. No segment is ever drawn wider than the room left of the values. In the compact layout the pipeline band becomes one bar 24px tall, still in four blocks sized by value, with a list under it giving each stage's color as a small swatch beside its name, then its value and deal count, so every color has its stage's name beside it. The bar and list link to the Pipeline as the band does.
 - **Tooltips by touch:** a tap on a point, bar or funnel segment shows the same tooltip as hovering, and it stays until a tap elsewhere. The tooltip is kept inside the window.

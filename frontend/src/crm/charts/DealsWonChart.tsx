@@ -13,7 +13,8 @@ import {
 import { plural } from "../../lib/words";
 import type { Dashboard } from "../queries";
 import { ChartTooltip } from "./ChartTooltip";
-import { useSize } from "./geometry";
+import { useLayout, useTouch } from "../../lib/layout";
+import { labelledMonths, useSize, useTapTooltip } from "./geometry";
 
 const AXIS_TEXT = { fill: "var(--color-muted)", fontSize: 12, fontFamily: "var(--font-mono)" };
 const MARGIN = { top: 32, right: 6, bottom: 24, left: 26 };
@@ -41,6 +42,9 @@ type LabelProps = { y?: number | string; index?: number };
 
 export function DealsWonChart({ months }: { months: Dashboard["months"] }) {
   const { ref, size } = useSize();
+  const layout = useLayout();
+  const touch = useTouch();
+  const tip = useTapTooltip(touch, ref);
   const last = months.length - 1;
   const ticks = steps(Math.max(...months.map((month) => month.deals)));
 
@@ -76,7 +80,7 @@ export function DealsWonChart({ months }: { months: Dashboard["months"] }) {
           <CartesianGrid vertical={false} stroke="var(--color-grid)" horizontalValues={ticks} />
           <XAxis
             dataKey="label"
-            ticks={months.filter((_month, index) => (last - index) % 2 === 0).map((month) => month.label)}
+            ticks={labelledMonths(months.length, layout, 2).map((index) => months[index].label)}
             interval={0}
             axisLine={false}
             tickLine={false}
@@ -92,7 +96,7 @@ export function DealsWonChart({ months }: { months: Dashboard["months"] }) {
             tickLine={false}
             tick={AXIS_TEXT}
           />
-          <Tooltip content={<Tip months={months} />} cursor={{ fill: "var(--color-page)" }} />
+          <Tooltip {...tip} content={<Tip months={months} />} cursor={{ fill: "var(--color-page)" }} />
           <Bar
             dataKey="deals"
             barSize={13}

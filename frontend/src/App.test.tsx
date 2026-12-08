@@ -76,7 +76,7 @@ describe("the app", () => {
 
   it("moves between sections from the navigation", async () => {
     showApp("/");
-    const sections = within(await screen.findByRole("navigation", { name: "Sections" }));
+    const sections = within((await screen.findAllByRole("navigation", { name: "Sections" }))[0]);
     await user().click(sections.getByRole("link", { name: "Contacts" }));
     expect(await screen.findByRole("heading", { level: 1, name: "Contacts" })).toBeTruthy();
     expect(await screen.findByRole("link", { name: "Sam Carter" })).toBeTruthy();
@@ -102,7 +102,7 @@ describe("signed out", () => {
     async (path) => {
       const calls = showApp(path, { signedIn: false });
       expect(await screen.findByRole("button", { name: "Sign in" })).toBeTruthy();
-      expect(screen.queryByRole("navigation", { name: "Sections" })).toBeNull();
+      expect(screen.queryAllByRole("navigation", { name: "Sections" })).toEqual([]);
       expect(window.location.pathname).toBe(path);
       expect(calls.filter((call) => !call.path.startsWith("http"))).toEqual([]);
     },

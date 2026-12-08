@@ -4,7 +4,16 @@ import { money } from "../../lib/money";
 import { STAGE_NAMES } from "../deals";
 import type { Dashboard, Stage } from "../queries";
 import { ChartTooltip } from "./ChartTooltip";
-import { FUNNEL_ROUND as ROUND, FUNNEL_SIDE as SIDE, funnelWidths, useSize } from "./geometry";
+import { useLayout, useTouch } from "../../lib/layout";
+import {
+  FUNNEL_ROUND as ROUND,
+  FUNNEL_SIDE,
+  FUNNEL_SIDE_NARROW,
+  funnelWidths,
+  nameFits,
+  useSize,
+  useTapTooltip,
+} from "./geometry";
 import { STAGE_COLORS } from "./stageColors";
 
 const GAP = 2;
@@ -18,11 +27,13 @@ type SegmentProps = {
   stages: FunnelStage[];
   width: number;
   height: number;
+  /** The room to the right for the values and percentages. */
+  side: number;
 };
 
 /** Each stage's top edge is as wide as the value that reached it. */
-function Segment({ index, stages, width, height }: SegmentProps) {
-  const funnelWidth = width - SIDE;
+function Segment({ index, stages, width, height, side }: SegmentProps) {
+  const funnelWidth = width - side;
   const middle = funnelWidth / 2;
   const count = stages.length;
   const pad = ROUND / 2;
@@ -31,6 +42,7 @@ function Segment({ index, stages, width, height }: SegmentProps) {
   const widths = funnelWidths(
     stages.map((stage) => stage.value),
     width,
+    side,
   );
 
   const stage = stages[index];
@@ -42,6 +54,9 @@ function Segment({ index, stages, width, height }: SegmentProps) {
   const edge = middle + (upper + lower) / 2 + pad;
   const join = top - (ROUND + GAP) / 2;
   const { fill, ink } = STAGE_COLORS[stage.stage];
+  const name = STAGE_NAMES[stage.stage];
+  // A name too long for its segment goes above its value instead, in ink, as on a narrow phone.
+  const inside = nameFits(name, upper + lower);
 
   return (
     <g>
@@ -52,9 +67,19 @@ function Segment({ index, stages, width, height }: SegmentProps) {
         strokeWidth={ROUND}
         strokeLinejoin="round"
       />
-      <text x={middle} y={centerY + 5} textAnchor="middle" style={{ fill: ink, font: "600 14px var(--font-sans)" }}>
-        {STAGE_NAMES[stage.stage]}
-      </text>
+      {inside ? (
+        <text x={middle} y={centerY + 5} textAnchor="middle" style={{ fill: ink, font: "600 14px var(--font-sans)" }}>
+          {name}
+        </text>
+      ) : (
+        <text
+          x={funnelWidth + 16}
+          y={centerY - 6}
+          style={{ fill: "var(--color-ink)", font: "600 12px var(--font-sans)" }}
+        >
+          {name}
+        </text>
+      )}
       <line
         x1={edge + 4}
         x2={funnelWidth + 10}
@@ -65,7 +90,7 @@ function Segment({ index, stages, width, height }: SegmentProps) {
       />
       <text
         x={funnelWidth + 16}
-        y={centerY + 5}
+        y={inside ? centerY + 5 : centerY + 12}
         style={{ fill: "var(--color-ink)", font: "500 14px var(--font-mono)" }}
       >
         {money(stage.value)}
@@ -102,8 +127,11 @@ function Tip({ active, payload }: { active?: boolean; payload?: { payload: Row }
 
 export function SalesFunnel({ stages }: { stages: Dashboard["funnel"] }) {
   const { ref, size } = useSize();
+  const touch = useTouch();
+  const tip = useTapTooltip(touch, ref);
+  const side = useLayout() === "wide" ? FUNNEL_SIDE : FUNNEL_SIDE_NARROW;
   const rows: Row[] = stages.map((stage) => ({ ...stage, name: STAGE_NAMES[stage.stage] }));
-  const shown = size.width > SIDE && size.height > 0;
+  const shown = size.width > side && size.height > 0;
   const summary = stages.map((stage) => `${STAGE_NAMES[stage.stage]} ${money(stage.value)}`).join(", ");
 
   return (
@@ -115,7 +143,7 @@ export function SalesFunnel({ stages }: { stages: Dashboard["funnel"] }) {
     >
       {shown && (
         <FunnelChart width={size.width} height={size.height} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
-          <Tooltip content={<Tip />} />
+          <Tooltip {...tip} content={<Tip />} />
           <Funnel
             data={rows}
             dataKey="value"
@@ -127,6 +155,7 @@ export function SalesFunnel({ stages }: { stages: Dashboard["funnel"] }) {
                 stages={stages}
                 width={size.width}
                 height={size.height}
+                side={side}
               />
             )}
           />

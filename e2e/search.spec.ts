@@ -220,3 +220,72 @@ test("N12: a table's search box still matches every text column", async ({ page,
   await box(page).fill("quietmail");
   await expect(page.getByText('No matches for "quietmail"')).toBeVisible();
 });
+
+test.describe("over the whole screen on a phone @devices", () => {
+  test.beforeEach(({ page }) => {
+    test.skip(page.viewportSize()!.width >= 768, "Search opens over the whole screen only in the compact layout");
+  });
+
+  function openButton(page: Page) {
+    return page.getByRole("banner").getByRole("button", { name: "Search" });
+  }
+
+  /** Taps the search button and waits for the panel's box, focused and ready to type. */
+  async function openSearch(page: Page) {
+    await openButton(page).click();
+    await expect(box(page)).toBeFocused();
+  }
+
+  test("the search button opens the box at the top, ready to type, and a result opens its record", async ({
+    page,
+    request,
+  }) => {
+    const { harborDeal } = await twoOfEach(request);
+    await page.goto("/contacts");
+    await expect(box(page)).toBeHidden();
+    await openSearch(page);
+    await expect(box(page)).toBeFocused();
+    const top = (await box(page).boundingBox())!;
+    expect(top.y).toBeLessThan(80);
+
+    await page.keyboard.type("annual");
+    await results(page)
+      .getByRole("option", { name: /Annual support.*Harbor & Pine/ })
+      .click();
+    await expect(page).toHaveURL(new RegExp(`/deals/${harborDeal.id}$`));
+    await expect(box(page)).toBeHidden();
+    // Back returns to the page search was opened from, not to the panel.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/contacts$/);
+    await expect(box(page)).toBeHidden();
+  });
+
+  test("Close, Escape and back each close it", async ({ page }) => {
+    await page.goto("/contacts");
+    await openSearch(page);
+    await page.getByRole("button", { name: "Close" }).click();
+    await expect(box(page)).toBeHidden();
+
+    await openSearch(page);
+    await page.keyboard.press("Escape");
+    await expect(box(page)).toBeHidden();
+
+    await openSearch(page);
+    await page.goBack();
+    await expect(box(page)).toBeHidden();
+    await expect(page).toHaveURL(/\/contacts$/);
+  });
+
+  test("what's typed survives turning the phone", async ({ page, request }) => {
+    await twoOfEach(request);
+    await page.goto("/");
+    await openSearch(page);
+    await page.keyboard.type("harbor");
+    await expect(results(page)).toBeVisible();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(box(page)).toHaveValue("harbor");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(box(page)).toHaveValue("harbor");
+    await expect(box(page)).toBeVisible();
+  });
+});

@@ -9,6 +9,7 @@ import { vi } from "vitest";
 import { queryDefaults } from "./App";
 import type { Recorded } from "./crm/queries";
 import { connectAuth } from "./lib/auth";
+import { screen, type Screen } from "./test-screen";
 
 export const META = {
   stages: [
@@ -181,28 +182,10 @@ export function forgetMode() {
   document.documentElement.classList.remove("dark");
 }
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-/** Stands in for the device's light or dark setting, which jsdom leaves out. set() changes it, as the device would. */
-export function fakeDevice(initial: "light" | "dark") {
-  let dark = initial === "dark";
-  const listeners = new Set<(event: MediaQueryListEvent) => void>();
-  vi.stubGlobal("matchMedia", (media: string) => ({
-    media,
-    get matches() {
-      return media === DARK_QUERY && dark;
-    },
-    addEventListener: (_type: "change", listener: (event: MediaQueryListEvent) => void) => {
-      if (media === DARK_QUERY) listeners.add(listener);
-    },
-    removeEventListener: (_type: "change", listener: (event: MediaQueryListEvent) => void) => {
-      listeners.delete(listener);
-    },
-  }));
-  return {
-    set(next: "light" | "dark") {
-      dark = next === "dark";
-      for (const listener of listeners) listener({ matches: dark, media: DARK_QUERY } as MediaQueryListEvent);
-    },
-  };
+/** Renders at a layout, and with touch if asked, as a phone, tablet or laptop would show it. */
+export function renderAt(ui: ReactNode, { layout, touch = false, ...options }: RenderOptions & Partial<Screen>) {
+  Object.assign(screen, { layout: layout ?? "wide", touch });
+  return renderApp(ui, options);
 }
+
+export { fakeDevice, installScreen, setScreen } from "./test-screen";

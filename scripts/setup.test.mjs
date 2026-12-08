@@ -2,12 +2,14 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   LOCKFILE_MARGIN_MS,
   afterFailedInstall,
+  browserFolder,
   commandFor,
+  ensureWebKit,
   loadSettings,
   missingSetting,
   needsInstall,
@@ -143,5 +145,34 @@ describe("loadSettings", () => {
 
   it("carries on when there's no file", () => {
     expect(() => loadSettings(path.join(folder, "missing"))).not.toThrow();
+  });
+});
+
+describe("ensureWebKit", () => {
+  const DRY_RUN = "WebKit 27.2 (playwright webkit v2370)\n  Install location:    /cache/ms-playwright/webkit-2370\n";
+
+  /** Stands in for running Playwright: the dry run prints where WebKit goes, and an install succeeds. */
+  function playwright() {
+    return vi.fn((_command, args) => (args.includes("--dry-run") ? { status: 0, stdout: DRY_RUN } : { status: 0 }));
+  }
+
+  it("reads where Playwright keeps WebKit from its dry run", () => {
+    expect(browserFolder(DRY_RUN)).toBe("/cache/ms-playwright/webkit-2370");
+    expect(browserFolder("nothing useful")).toBeNull();
+  });
+
+  it("fetches nothing when WebKit is already there", () => {
+    const run = playwright();
+    ensureWebKit({ exists: () => true, run });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("fetches WebKit when it's missing, and says it needs the internet that once", () => {
+    const run = playwright();
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    ensureWebKit({ exists: () => false, run });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(run.mock.calls[1][1]).toEqual([expect.stringContaining("cli.js"), "install", "webkit"]);
+    expect(log.mock.calls[0][0]).toContain("needs an internet connection, the first time only");
   });
 });

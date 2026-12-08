@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 
-import { readPlaywright, readPytest, readVitest, summarize } from "./test-report.mjs";
+import {
+  changedDuringRun,
+  changedWarning,
+  readPlaywright,
+  readPlaywrightProject,
+  readPytest,
+  readVitest,
+  summarize,
+} from "./test-report.mjs";
 
 describe("readPytest", () => {
   const xml = [
@@ -96,6 +104,55 @@ describe("readPlaywright", () => {
   });
 });
 
+describe("readPlaywrightProject", () => {
+  const run = (projectName, status) => ({ projectName, status });
+  const report = {
+    errors: [{ message: "SyntaxError: bad\nmore lines" }],
+    suites: [
+      {
+        specs: [
+          {
+            title: "lists @devices",
+            file: "layouts.spec.ts",
+            line: 4,
+            tests: [run("main", "expected"), run("phone-webkit", "unexpected"), run("phone-chrome", "flaky")],
+          },
+        ],
+        suites: [
+          {
+            specs: [
+              {
+                title: "drag by touch @devices",
+                file: "pipeline.spec.ts",
+                line: 9,
+                tests: [run("main", "skipped"), run("phone-webkit", "expected")],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+
+  it("counts each project's own runs, so the summary can name the one that failed", () => {
+    const json = JSON.stringify(report);
+    expect(readPlaywrightProject(json, "phone-webkit")).toEqual({
+      passed: 1,
+      failed: 1,
+      skipped: 0,
+      failures: ["layouts.spec.ts:4 > lists @devices"],
+    });
+    expect(readPlaywrightProject(json, "phone-chrome")).toEqual({ passed: 1, failed: 0, skipped: 0, failures: [] });
+    expect(readPlaywrightProject(json, "main")).toMatchObject({ passed: 1, failed: 0, skipped: 1 });
+  });
+
+  it("counts a problem outside any test once, against the project asked to carry it", () => {
+    const result = readPlaywrightProject(JSON.stringify(report), "main", { withRunErrors: true });
+    expect(result.failed).toBe(1);
+    expect(result.failures).toEqual(["SyntaxError: bad"]);
+  });
+});
+
 describe("summarize", () => {
   const typeCheck = { name: "Type check", code: 0, ms: 700, runsTests: false, results: null };
   const backend = {
@@ -178,5 +235,34 @@ describe("summarize", () => {
     expect(text).toContain("Backend: test_14");
     expect(text).not.toContain("Backend: test_15");
     expect(text).toContain("and 5 more");
+  });
+});
+
+describe("changedDuringRun", () => {
+  it("names files edited, added or removed during the run, and nothing else", () => {
+    const before = new Map([
+      ["a.ts", 1],
+      ["b.ts", 2],
+      ["gone.ts", 3],
+    ]);
+    const after = new Map([
+      ["a.ts", 1],
+      ["b.ts", 5],
+      ["new.ts", 4],
+    ]);
+    expect(changedDuringRun(before, after)).toEqual(["b.ts", "gone.ts", "new.ts"]);
+    expect(changedDuringRun(before, new Map(before))).toEqual([]);
+  });
+});
+
+describe("changedWarning", () => {
+  it("says nothing when no file changed", () => {
+    expect(changedWarning([])).toBe("");
+  });
+
+  it("names the files, and how many more there are past the limit", () => {
+    const warning = changedWarning(["a.ts", "b.ts", "c.ts"], 2);
+    expect(warning).toContain("Files changed while the tests ran: a.ts, b.ts and 1 more.");
+    expect(warning).toContain("run the tests again with nothing being edited");
   });
 });

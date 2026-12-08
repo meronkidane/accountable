@@ -1,6 +1,28 @@
 @import "tailwindcss";
 
 /*
+ * The three layouts, by the width of the window: compact below md, medium from md and
+ * wide from lg. These are Tailwind's own values, named here once, and nothing else in the
+ * app names a width: styles are written for compact first, with md: and lg: adding the
+ * others, and lib/layout.ts reads these same variables for the few things CSS can't do.
+ * xl isn't a layout: from there the wide layout has room for every section's name in the
+ * top bar, a 240px search box and the dashboard's 396px right column.
+ * Static, so the variables are always on :root for lib/layout.ts to read.
+ */
+@theme static {
+  --breakpoint-*: initial;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
+  --breakpoint-xl: 80rem;
+}
+
+/* A touch screen of any size, for 44px tap areas and 16px field text. A mouse keeps today's sizes. */
+@custom-variant touch (@media (any-pointer: coarse));
+
+/* Under 360px, where "Organizations" can't fit a fifth of the bottom bar. */
+@custom-variant narrow-phone (@media (width < 22.5rem));
+
+/*
  * Every color in the app is a token here, and nothing else names one. These are the
  * light mode values, from the spec's color tokens. html.dark below gives each its dark
  * value. The theme must stay a plain @theme, never @theme inline, so utilities read
@@ -141,8 +163,29 @@ html.dark [data-sonner-toaster] {
     -webkit-font-smoothing: antialiased;
   }
 
+  html {
+    /*
+     * The room the bars take, for pages that fill the screen: the top bar with the space
+     * around it, and in the compact layout the bottom bar, floating 8px above the home bar.
+     */
+    --top-bar-space: calc(64px + env(safe-area-inset-top));
+    --bottom-bar-space: calc(64px + 16px + env(safe-area-inset-bottom));
+    /* Messages sit above the bottom bar. */
+    --toast-bottom: calc(var(--bottom-bar-space) + 8px);
+
+    @variant md {
+      --top-bar-space: 68px;
+      --bottom-bar-space: 0px;
+      --toast-bottom: 24px;
+    }
+  }
+
   h1 {
-    font: 600 28px/36px var(--font-sans);
+    font: 600 22px/28px var(--font-sans);
+
+    @variant md {
+      font: 600 28px/36px var(--font-sans);
+    }
   }
 
   h2 {
@@ -192,6 +235,56 @@ html.dark [data-sonner-toaster] {
   }
 }
 
+/*
+ * Radix places a popover by moving its wrapper with a transform, and a fixed panel inside a
+ * transformed element is placed against it rather than the window. A popover that opens over
+ * the whole screen in the compact layout, such as the record picker, is pinned to the window.
+ */
+@media (width < 48rem) {
+  [data-radix-popper-content-wrapper]:has(> [data-full-screen-compact]) {
+    position: fixed !important;
+    inset: 0 !important;
+    transform: none !important;
+    min-width: 0 !important;
+  }
+}
+
+/*
+ * A link on an 18px line of its own inside a list row, such as a follow-up's deal, is given
+ * a 44px tap area on a touch screen without moving anything around it.
+ */
+@utility tap-line {
+  @variant touch {
+    padding-block: 13px;
+    margin-block: -13px;
+  }
+}
+
+/* Room at the foot of a page for the bottom bar and the home bar, in the compact layout only. */
+@utility pb-bottom-bar {
+  padding-bottom: var(--bottom-bar-space);
+}
+
+/* Padding that keeps clear of a phone's notch, rounded corners and home bar. */
+@utility safe-x {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* A thin scrollbar in the Quiet line color, for the board and the panels that scroll by themselves. */
+@utility scrollbar-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-quiet-line) transparent;
+}
+
 /* Charts can be focused so the keyboard can step through them. A click shouldn't box them. */
 .recharts-surface:focus:not(:focus-visible),
 .recharts-wrapper:focus:not(:focus-visible),
@@ -219,6 +312,10 @@ html.dark [data-sonner-toaster] {
     border-radius: var(--radius-control);
     font: 600 14px/20px var(--font-sans);
     white-space: nowrap;
+
+    @variant touch {
+      height: 44px;
+    }
   }
 
   .btn:disabled {
@@ -249,6 +346,11 @@ html.dark [data-sonner-toaster] {
     height: 32px;
     border-radius: var(--radius-control);
     color: var(--color-muted);
+
+    @variant touch {
+      width: 44px;
+      height: 44px;
+    }
   }
 
   .icon-btn:hover {
@@ -266,6 +368,12 @@ html.dark [data-sonner-toaster] {
     background: var(--color-page);
     color: var(--color-ink);
     font: 400 14px/20px var(--font-sans);
+
+    /* 16px, or a phone zooms the page in when the field is tapped. */
+    @variant touch {
+      height: 44px;
+      font-size: 16px;
+    }
   }
 
   textarea.input {

@@ -94,7 +94,7 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
       onClose={onClose}
       onSubmit={handleSubmit(submit)}
     >
-      <div className="grid grid-cols-2 gap-3.5">
+      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <Field label="Type" htmlFor="activity-type" error={errors.type?.message}>
           <select id="activity-type" className="input" {...register("type")}>
             {TYPES.map((type) => (
@@ -118,17 +118,18 @@ function ActivityFields({ entry, save, pending, onClose }: FieldsProps) {
         <textarea
           id="activity-description"
           rows={3}
+          autoCapitalize="sentences"
           className="input"
           aria-invalid={!!errors.description}
           {...register("description")}
         />
       </Field>
-      <div className="grid grid-cols-2 items-end gap-3.5">
+      <div className="grid grid-cols-1 items-end gap-3.5 md:grid-cols-2">
         <Field label="Follow-up date" htmlFor="activity-follow-up" error={errors.follow_up_date?.message}>
           <input id="activity-follow-up" type="date" className="input num" {...register("follow_up_date")} />
         </Field>
         {followUpDate && (
-          <label className="flex h-[38px] items-center gap-2 font-medium">
+          <label className="flex h-[38px] items-center gap-2 font-medium touch:h-11">
             <input type="checkbox" className="tick" {...register("follow_up_done")} />
             Done
           </label>

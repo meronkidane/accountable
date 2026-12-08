@@ -2,6 +2,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { CHANGED_RECORD, META, SAMPLE_RECORD, mockApi, renderApp, user } from "../../test-utils";
+import { setScreen } from "../../test-screen";
 import type { DealDetail } from "../queries";
 import { Deal } from "./Deal";
 
@@ -150,5 +151,23 @@ describe("who added and changed it", () => {
     const details = within(screen.getByRole("region", { name: "Details" }));
     expect(details.getByText("Sample data, Oct 31, 2026")).toBeTruthy();
     expect(details.queryByText("Last changed")).toBeNull();
+  });
+});
+
+describe("a deal's page on a phone", () => {
+  it("puts Edit and Delete in a More menu beside the title in the compact layout (R7)", async () => {
+    setScreen({ layout: "compact", touch: true });
+    show(SUPPORT);
+    await user().click(await screen.findByRole("button", { name: `More for ${SUPPORT.name}` }));
+    await user().click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(await screen.findByRole("dialog", { name: "Edit deal" })).toBeTruthy();
+  });
+
+  it("floats one Log activity button at the foot of the screen in the compact layout (R8)", async () => {
+    setScreen({ layout: "compact", touch: true });
+    show(SUPPORT);
+    const log = await screen.findByRole("button", { name: "Log activity" });
+    expect(screen.getAllByRole("button", { name: "Log activity" })).toHaveLength(1);
+    expect(log.className).toContain("max-md:fixed");
   });
 });

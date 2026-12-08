@@ -40,6 +40,19 @@ async function typeIn(email: string, password: string) {
 }
 
 describe("the sign-in screen", () => {
+  it("asks for the email with a keyboard that doesn't capitalize or correct it, and lets a password manager fill both", () => {
+    showSignIn();
+    const email = screen.getByLabelText("Email");
+    expect(email.closest("form")).toBeTruthy();
+    expect([
+      email.getAttribute("type"),
+      email.getAttribute("autocomplete"),
+      email.getAttribute("autocapitalize"),
+      email.getAttribute("spellcheck"),
+    ]).toEqual(["email", "username", "off", "false"]);
+    expect(screen.getByLabelText("Password").getAttribute("autocomplete")).toBe("current-password");
+  });
+
   it("says how to get an account", () => {
     showSignIn();
     expect(screen.getByRole("heading", { name: "Accountable" })).toBeTruthy();

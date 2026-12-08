@@ -1,7 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import cases from "../../../shared/expected-revenue-cases.json";
-import { applyMove, boardTotals, columns, expectedRevenue, figures, isLate, moveMessage, slideSteps } from "./deals";
+import {
+  applyMove,
+  boardTotals,
+  columns,
+  expectedRevenue,
+  figures,
+  isLate,
+  moveDown,
+  moveMessage,
+  moveToStage,
+  moveUp,
+  slideSteps,
+} from "./deals";
 import type { Deal, Meta, MoveResult, Stage } from "./queries";
 
 const TODAY = "2026-10-31";
@@ -214,5 +226,37 @@ describe("moveMessage", () => {
 
   it("has nothing to say about any other move", () => {
     expect(moveMessage(result("proposal", null, null))).toBeNull();
+  });
+});
+
+describe("the card menu's moves", () => {
+  // New holds 1, 2 and 3 from the top. Proposal holds 4. Qualified is empty.
+  const board = columns([deal(1, "new", 0), deal(2, "new", 1), deal(3, "new", 2), deal(4, "proposal", 0)]);
+
+  it("moves up by going before the card above, and not at all from the top", () => {
+    expect(moveUp(board, 2)).toEqual({ dealId: 2, stage: "new", beforeDealId: 1 });
+    expect(moveUp(board, 3)).toEqual({ dealId: 3, stage: "new", beforeDealId: 2 });
+    expect(moveUp(board, 1)).toBeNull();
+  });
+
+  it("moves down by going before the card two below, or to the end, and not at all from the bottom", () => {
+    expect(moveDown(board, 1)).toEqual({ dealId: 1, stage: "new", beforeDealId: 3 });
+    expect(moveDown(board, 2)).toEqual({ dealId: 2, stage: "new", beforeDealId: null });
+    expect(moveDown(board, 3)).toBeNull();
+    expect(moveDown(board, 4)).toBeNull();
+  });
+
+  it("moves to another stage by going to the top of its column, or into an empty one", () => {
+    expect(moveToStage(board, 2, "proposal")).toEqual({ dealId: 2, stage: "proposal", beforeDealId: 4 });
+    expect(moveToStage(board, 4, "new")).toEqual({ dealId: 4, stage: "new", beforeDealId: 1 });
+    expect(moveToStage(board, 1, "qualified")).toEqual({ dealId: 1, stage: "qualified", beforeDealId: null });
+  });
+
+  it("lands each move where it says, the same way a drop does", () => {
+    const deals = [deal(1, "new", 0), deal(2, "new", 1), deal(3, "new", 2)];
+    const order = (moved: Deal[]) => columns(moved).new.map((item) => item.id);
+    expect(order(applyMove(deals, moveUp(columns(deals), 3)!, USUAL, TODAY))).toEqual([1, 3, 2]);
+    expect(order(applyMove(deals, moveDown(columns(deals), 1)!, USUAL, TODAY))).toEqual([2, 1, 3]);
+    expect(order(applyMove(deals, moveDown(columns(deals), 2)!, USUAL, TODAY))).toEqual([1, 3, 2]);
   });
 });

@@ -14,9 +14,12 @@ import {
   emptyDatabase,
   holdDatabaseWrites,
   holdOver,
+  middleOf,
   moveSaved,
   isoDay,
   pressKeys,
+  touchHoldAndDrag,
+  touchSwipe,
 } from "./helpers";
 
 test.beforeEach(emptyDatabase);
@@ -233,7 +236,10 @@ test.describe("cards slide apart while one is dragged", () => {
       (window as unknown as { frames_: string[] }).frames_ = frames;
       const start = performance.now();
       const sample = () => {
-        const lander = document.querySelector<HTMLElement>('[data-deal="Lander"]');
+        // The card's wrapper is what's dragged, and is hidden while its copy follows the pointer.
+        const lander = document
+          .querySelector<HTMLElement>('[data-deal="Lander"]')
+          ?.closest<HTMLElement>("[data-deal-id]");
         const shown = lander && getComputedStyle(lander).opacity !== "0";
         frames.push(shown ? (lander.closest("section")?.dataset.testid ?? "") : "unseen");
         if (performance.now() - start < 500) requestAnimationFrame(sample);
@@ -736,4 +742,102 @@ test("Enter opens the deal", async ({ page, request }) => {
   await card(page, "Open me").focus();
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Open me" })).toBeVisible();
+});
+
+test.describe("on phones and tablets @devices", () => {
+  /** Where the named card is saved, read from the server rather than the screen. */
+  async function savedStage(request: Parameters<typeof addOrganization>[0], name: string) {
+    const deals: { name: string; stage: string }[] = await (await request.get(`${API}/deals`)).json();
+    return deals.find((deal) => deal.name === name)?.stage;
+  }
+
+  test("a card held and dragged to the screen's edge scrolls the board and lands in a later stage", async ({
+    page,
+    request,
+    needsTouch,
+  }) => {
+    void needsTouch;
+    await addLinkedDeal(request, "Held", { stage: "new" });
+    await page.goto("/pipeline");
+    const from = await middleOf(card(page, "Held"));
+    const width = page.viewportSize()!.width;
+
+    const saved = moveSaved(page);
+    await touchHoldAndDrag(page, from, { x: width - 6, y: from.y }, { endHoldMs: 700 });
+    expect((await saved).ok()).toBe(true);
+
+    expect(await page.getByTestId("board").evaluate((board) => board.scrollLeft)).toBeGreaterThan(0);
+    await expect.poll(() => savedStage(request, "Held")).not.toBe("new");
+    await page.reload();
+    await expect(column(page, "new").locator('[data-deal="Held"]')).toHaveCount(0);
+  });
+
+  test("a swipe across a card picks nothing up and opens nothing", async ({ page, request, needsTouch }) => {
+    void needsTouch;
+    await addLinkedDeal(request, "Swiped", { stage: "new" });
+    await page.goto("/pipeline");
+    const moves: string[] = [];
+    page.on("request", (sent) => {
+      if (sent.url().endsWith("/move")) moves.push(sent.url());
+    });
+    const from = await middleOf(card(page, "Swiped"));
+    await touchSwipe(page, from, { x: from.x - 200, y: from.y });
+    await page.waitForTimeout(500);
+
+    expect(moves).toEqual([]);
+    await expect(page.getByTestId("drop-gap")).toHaveCount(0);
+    await expect(page).toHaveURL(/\/pipeline$/);
+    expect(await cardOrder(page, "new")).toEqual(["Swiped"]);
+  });
+
+  test("a tap on a card opens the deal", async ({ page, request, needsTouch }) => {
+    void needsTouch;
+    const { deal } = await addLinkedDeal(request, "Tapped", { stage: "new" });
+    await page.goto("/pipeline");
+    await card(page, "Tapped").tap();
+    await expect(page).toHaveURL(new RegExp(`/deals/${deal.id}$`));
+  });
+
+  test("a card's menu moves it to another stage, and up or down its column", async ({ page, request }) => {
+    await threeInProposal(request);
+    await page.goto("/pipeline");
+    const menuOf = (name: string) => card(page, name).locator("xpath=..").getByRole("button", { name: "Move deal" });
+
+    await menuOf("A").click();
+    const menu = page.getByRole("menu", { name: "Move deal" });
+    // A is at the top, so it can only go down.
+    await expect(menu.getByRole("menuitem", { name: "Move up" })).toHaveCount(0);
+    let saved = moveSaved(page);
+    await menu.getByRole("menuitem", { name: "Move down" }).click();
+    await saved;
+    expect(await cardOrder(page, "proposal")).toEqual(["B", "A", "C"]);
+    // The menu gives focus back to the button that opened it.
+    await expect(menuOf("A")).toBeFocused();
+
+    await menuOf("C").click();
+    await expect(menu.getByRole("menuitem", { name: "Move down" })).toHaveCount(0);
+    await expect(menu.getByRole("menuitem", { name: "Proposal" })).toHaveCount(0);
+    saved = moveSaved(page);
+    await menu.getByRole("menuitem", { name: "Negotiation" }).click();
+    await saved;
+    await page.reload();
+    await expect(card(page, "C")).toBeVisible();
+    expect(await cardOrder(page, "proposal")).toEqual(["B", "A"]);
+    expect(await cardOrder(page, "negotiation")).toEqual(["C"]);
+  });
+
+  test("in the compact layout, the stage strip names the stage in view and goes to one when tapped", async ({
+    page,
+  }) => {
+    test.skip(page.viewportSize()!.width >= 768, "The strip is only in the compact layout");
+    await page.goto("/pipeline");
+    const strip = page.getByRole("navigation", { name: "Stages" });
+    await expect(strip.getByRole("button", { name: "New" })).toHaveAttribute("aria-current", "true");
+
+    await strip.getByRole("button", { name: "Won" }).click();
+    await expect(strip.getByRole("button", { name: "Won" })).toHaveAttribute("aria-current", "true");
+    const won = (await column(page, "won").boundingBox())!;
+    expect(won.x).toBeGreaterThanOrEqual(0);
+    expect(won.x + won.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  });
 });

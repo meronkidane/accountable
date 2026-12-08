@@ -3,7 +3,8 @@ import { Area, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from 
 import { money, shortMoney } from "../../lib/money";
 import type { Dashboard } from "../queries";
 import { ChartTooltip } from "./ChartTooltip";
-import { REVENUE_MARGIN, revenueEdges, revenueY, useSize } from "./geometry";
+import { useLayout, useTouch } from "../../lib/layout";
+import { REVENUE_MARGIN, labelledMonths, revenueEdges, revenueY, useSize, useTapTooltip } from "./geometry";
 import { MonthsTable } from "./MonthsTable";
 
 const AXIS_TEXT = { fontSize: 12, fontFamily: "var(--font-mono)", fontWeight: 500 };
@@ -58,6 +59,9 @@ function EndDot({ cx, cy, payload }: DotProps) {
 
 export function RevenueChart({ months }: { months: Dashboard["months"] }) {
   const { ref, size } = useSize();
+  const layout = useLayout();
+  const touch = useTouch();
+  const tip = useTapTooltip(touch, ref);
   const top = niceTop(Math.max(...months.map((month) => month.revenue)));
   const last = months.length - 1;
   const shown =
@@ -107,7 +111,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
               type="number"
               dataKey="x"
               domain={[edges.left, edges.right]}
-              ticks={months.map((_month, index) => index)}
+              ticks={labelledMonths(months.length, layout, 1)}
               tickFormatter={(index: number) => months[index]?.label ?? ""}
               mirror
               axisLine={false}
@@ -126,7 +130,7 @@ export function RevenueChart({ months }: { months: Dashboard["months"] }) {
               tickMargin={12}
               allowDataOverflow
             />
-            <Tooltip content={<Tip />} cursor={{ stroke: "var(--color-won-fill)", strokeWidth: 1 }} />
+            <Tooltip {...tip} content={<Tip />} cursor={{ stroke: "var(--color-won-fill)", strokeWidth: 1 }} />
             <Area
               type="linear"
               dataKey="fill"

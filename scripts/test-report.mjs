@@ -64,6 +64,40 @@ export function readPlaywright(json) {
   return { passed: report.stats.expected, failed: failures.length, skipped: report.stats.skipped, failures };
 }
 
+/**
+ * One Playwright project's results from a run of several, such as phone-webkit's, so the
+ * summary can name each. A spec runs once per project, and each run is one of its tests.
+ */
+export function readPlaywrightProject(json, project, { withRunErrors = false } = {}) {
+  const report = JSON.parse(json);
+  const counts = { passed: 0, failed: 0, skipped: 0, failures: [] };
+
+  function walk(suite) {
+    for (const spec of suite.specs ?? []) {
+      for (const test of (spec.tests ?? []).filter((item) => item.projectName === project)) {
+        if (test.status === "skipped") counts.skipped += 1;
+        else if (test.status === "expected" || test.status === "flaky") counts.passed += 1;
+        else {
+          counts.failed += 1;
+          counts.failures.push(`${spec.file}:${spec.line} > ${spec.title}`);
+        }
+      }
+    }
+    for (const inner of suite.suites ?? []) walk(inner);
+  }
+  for (const suite of report.suites ?? []) walk(suite);
+
+  // Problems outside any test, such as a spec file that can't load, belong to the whole run,
+  // so the caller counts them against one project only.
+  if (withRunErrors) {
+    for (const error of report.errors ?? []) {
+      counts.failed += 1;
+      counts.failures.push(error.message.split("\n")[0]);
+    }
+  }
+  return counts;
+}
+
 function seconds(ms) {
   return `${(ms / 1000).toFixed(1)}s`;
 }
@@ -125,4 +159,25 @@ export function summarize(layers, elapsedMs) {
     `Failed: ${failing.map((row) => row.name).join(", ")}. ${count("failed")} failed, ${count("passed")} passed in ${duration(elapsedMs)}.`,
   );
   return { passed: false, text: lines.join("\n") };
+}
+
+/**
+ * The files whose modification time differs between two snapshots, or that appeared or went,
+ * sorted. Editing while the tests run makes Vite reload the app under the end-to-end tests,
+ * which fails tests that have nothing wrong with them.
+ */
+export function changedDuringRun(before, after) {
+  const paths = new Set([...before.keys(), ...after.keys()]);
+  return [...paths].filter((file) => before.get(file) !== after.get(file)).sort();
+}
+
+/** The summary's warning for files changed during the run, or nothing when none did. */
+export function changedWarning(changed, most = MOST_NAMES_SHOWN) {
+  if (changed.length === 0) return "";
+  const shown = changed.slice(0, most).join(", ");
+  const more = changed.length > most ? ` and ${changed.length - most} more` : "";
+  return (
+    `\nFiles changed while the tests ran: ${shown}${more}. A failure may come from the edit, not the code, ` +
+    "so run the tests again with nothing being edited before looking for a cause."
+  );
 }

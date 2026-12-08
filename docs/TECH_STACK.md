@@ -35,6 +35,6 @@ Testing will cover:
 
 1. Unit tests for the frontend, using Vitest
 2. Unit tests for the backend, using pytest
-3. End-to-end tests of the whole app in a browser, in `e2e/`, using Playwright Test (`@playwright/test`) with the installed Google Chrome. They start the app themselves, each worker with its own stand-in for Supabase Auth, so `npm test` needs nothing else running.
+3. End-to-end tests of the whole app in a browser, in `e2e/`, using Playwright Test (`@playwright/test`) with the installed Google Chrome and Playwright's own WebKit, Safari's engine, at laptop, tablet and phone sizes, with touch for the last two. `npm test` fetches WebKit the first time, which needs an internet connection that once. They start the app themselves, each worker with its own stand-in for Supabase Auth, so `npm test` needs nothing else running.
 
 The tests use SQLite databases of their own and never read `.env`, so running them never changes your data and never reaches Supabase.

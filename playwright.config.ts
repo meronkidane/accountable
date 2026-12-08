@@ -1,7 +1,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defineConfig } from "@playwright/test";
+import { defineConfig, type Project } from "@playwright/test";
 
 import { sqlitePath } from "./scripts/setup.mjs";
 import { READY, unsafeTestDatabase } from "./scripts/test-plan.mjs";
@@ -13,6 +13,43 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const refusal = unsafeTestDatabase(process.env.DATABASE_URL, root);
 if (refusal) throw new Error(refusal);
 const database = sqlitePath(process.env.DATABASE_URL)!;
+
+const LAPTOP = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+const TABLET = { width: 768, height: 1024 };
+
+const CHROME = {
+  channel: "chrome",
+  // Each Chrome starts with no shader cache, and browsers compiling shaders side by
+  // side can stall on macOS's shared Metal cache. A stalled GPU process stops the
+  // page drawing, which hangs the test. Nothing here needs a real GPU.
+  launchOptions: { args: ["--disable-gpu"] },
+};
+// Playwright's own WebKit, Safari's engine.
+const WEBKIT = { browserName: "webkit" as const };
+
+/** Tagged in a test's title or a describe's, for the tests that also run at phone and tablet size and in WebKit. */
+export const DEVICES_TAG = "@devices";
+
+function device(name: string, browser: object, viewport: { width: number; height: number }, touch: boolean): Project {
+  return {
+    name,
+    grep: new RegExp(DEVICES_TAG),
+    testIgnore: "stress.spec.ts",
+    use: { ...browser, viewport, hasTouch: touch, isMobile: touch },
+  };
+}
+
+/** The phone and tablet with touch, in Chrome and WebKit, and the laptop in WebKit. main is Chrome at laptop size. */
+const DEVICE_PROJECTS = [
+  device("phone-chrome", CHROME, PHONE, true),
+  device("tablet-chrome", CHROME, TABLET, true),
+  device("phone-webkit", WEBKIT, PHONE, true),
+  device("tablet-webkit", WEBKIT, TABLET, true),
+  device("laptop-webkit", WEBKIT, LAPTOP, false),
+];
+
+export const DEVICE_PROJECT_NAMES = DEVICE_PROJECTS.map((project) => project.name);
 
 export default defineConfig({
   testDir: "e2e",
@@ -32,17 +69,13 @@ export default defineConfig({
   ],
   outputDir: path.join(path.dirname(database), "playwright-results"),
   projects: [
-    { name: "main", testIgnore: "stress.spec.ts" },
+    { name: "main", testIgnore: "stress.spec.ts", use: CHROME },
+    ...DEVICE_PROJECTS,
     // Timings only mean something on a quiet machine, so scripts/test.mjs runs these last and alone.
-    { name: "speed", testMatch: "stress.spec.ts", fullyParallel: false },
+    { name: "speed", testMatch: "stress.spec.ts", fullyParallel: false, use: CHROME },
   ],
   use: {
-    channel: "chrome",
-    // Each Chrome starts with no shader cache, and browsers compiling shaders side by
-    // side can stall on macOS's shared Metal cache. A stalled GPU process stops the
-    // page drawing, which hangs the test. Nothing here needs a real GPU.
-    launchOptions: { args: ["--disable-gpu"] },
-    viewport: { width: 1440, height: 900 },
+    viewport: LAPTOP,
     trace: "off",
     screenshot: "only-on-failure",
   },

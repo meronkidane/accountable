@@ -328,3 +328,51 @@ test("two quick ticks each stay gone from the dashboard", async ({ page, request
 
   expect(await page.evaluate(() => (window as unknown as { rowsSeen: number[] }).rowsSeen)).toEqual([2, 1, 0]);
 });
+
+test.describe("in the compact layout @devices", () => {
+  test.beforeEach(({ page }) => {
+    test.skip(page.viewportSize()!.width >= 768, "The compact layout's own timeline");
+  });
+
+  test("Log activity floats at the foot of the screen, and each entry's More menu edits and deletes it (A6, R8)", async ({
+    page,
+    request,
+  }) => {
+    const { contact, deal } = await addLinkedDeal(request, "Compact timeline");
+    await addActivity(request, {
+      contact_id: contact.id,
+      type: "note",
+      description: "Asked about delivery",
+      occurred_at: `${isoDay(-1)}T09:00:00Z`,
+    });
+    await page.goto(`/contacts/${contact.id}`);
+
+    const log = page.getByRole("button", { name: "Log activity" });
+    await expect(log).toBeInViewport();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(log).toBeInViewport();
+
+    const entry = entries(page).filter({ hasText: "Asked about delivery" });
+    await entry.getByRole("button", { name: "More for Asked about delivery" }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("dialog").getByLabel("Description", { exact: true }).fill("Asked about delivery dates");
+    await page.getByRole("button", { name: "Save activity" }).click();
+    const edited = entries(page).filter({ hasText: "Asked about delivery dates" });
+    await expect(edited).toBeVisible();
+
+    await edited.getByRole("button", { name: "More for Asked about delivery dates" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("button", { name: "Delete activity" }).click();
+    await expect(edited).toBeHidden();
+
+    // A stage change can't be edited or deleted, so it has no menu.
+    await page.goto(`/deals/${deal.id}`);
+    await page.getByRole("button", { name: "More for Compact timeline" }).click();
+    await page.getByRole("menuitem", { name: "Edit" }).click();
+    await page.getByRole("dialog").getByLabel("Stage").selectOption("proposal");
+    await page.getByRole("button", { name: "Save deal" }).click();
+    const change = entries(page).filter({ hasText: "Moved from New to Proposal" });
+    await expect(change).toBeVisible();
+    await expect(change.getByRole("button", { name: /^More for / })).toHaveCount(0);
+  });
+});

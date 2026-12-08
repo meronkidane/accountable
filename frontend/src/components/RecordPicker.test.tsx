@@ -93,6 +93,26 @@ describe("RecordPicker", () => {
   });
 });
 
+describe("on a phone", () => {
+  it("opens over the whole screen, with its search box at the top and a Close button", async () => {
+    render(<Picker />);
+    await open();
+    const panel = screen.getByRole("listbox").closest<HTMLElement>("[data-full-screen-compact]")!;
+    expect(panel.className).toContain("max-md:h-dvh");
+    expect(panel.className).toContain("max-md:w-screen");
+    const search = screen.getByPlaceholderText("Search organizations");
+    expect(search.compareDocumentPosition(screen.getByRole("listbox")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user().click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("listbox")).toBeNull());
+  });
+
+  it("gives each choice a 48px row on a touch screen", async () => {
+    render(<Picker />);
+    await open();
+    for (const option of screen.getAllByRole("option")) expect(option.className).toContain("touch:min-h-12");
+  });
+});
+
 describe("a long list", () => {
   it("still names a chosen record that's past the first 50", () => {
     const options = Array.from({ length: 120 }, (_, index) => ({ id: index + 1, name: `Company ${index + 1}` }));

@@ -58,9 +58,17 @@ export function storageWithFallback(): SupportedStorage {
   };
 }
 
+/**
+ * Where sign-in goes. npm run dev:local -- --wifi builds the bundle with "same-origin", so a phone
+ * signs in through whichever of the computer's addresses it opened, and Vite passes it on.
+ */
+export function authUrl(supabaseUrl: string, origin = window.location.origin) {
+  return `${supabaseUrl === "same-origin" ? origin : supabaseUrl}/auth/v1`;
+}
+
 export function makeAuthClient(): AuthClient {
   return new GoTrueClient({
-    url: `${import.meta.env.SUPABASE_URL}/auth/v1`,
+    url: authUrl(import.meta.env.SUPABASE_URL),
     headers: { apikey: import.meta.env.SUPABASE_PUBLISHABLE_KEY },
     storageKey: STORAGE_KEY,
     storage: storageWithFallback(),

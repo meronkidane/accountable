@@ -5,7 +5,7 @@ import { Icon } from "../../components/Icon";
 import { money } from "../../lib/money";
 import { STAGE_NAMES, figures, isOpen, slideSteps } from "../deals";
 import type { Deal, Stage } from "../queries";
-import { DealCard, type GrabHandlers } from "./DealCard";
+import { DealCard, type CardHandlers } from "./DealCard";
 
 const HEADS: Record<Stage, string> = {
   new: "bg-sea-green text-midnight",
@@ -28,7 +28,7 @@ type Props = {
   step: number;
   onAdd: (stage: Stage) => void;
   listRef: (stage: Stage, element: HTMLDivElement | null) => void;
-  grab: GrabHandlers;
+  handlers: CardHandlers;
 };
 
 const LIST_PADDING = 8;
@@ -44,7 +44,7 @@ export const Column = memo(function Column({
   step,
   onAdd,
   listRef,
-  grab,
+  handlers,
 }: Props) {
   const { setNodeRef } = useDroppable({ id: stage });
   const totals = figures(deals);
@@ -59,13 +59,18 @@ export const Column = memo(function Column({
         dragging={deal.id === draggingId}
         landed={deal.id === landedId}
         offset={slideSteps(index, draggedIndex, place) * step}
-        grab={grab}
+        handlers={handlers}
       />
     ));
-  }, [deals, today, draggingId, landedId, place, step, grab]);
+  }, [deals, today, draggingId, landedId, place, step, handlers]);
 
   return (
-    <section aria-label={STAGE_NAMES[stage]} data-testid={`column-${stage}`} className="flex min-h-0 min-w-0 flex-col">
+    <section
+      aria-label={STAGE_NAMES[stage]}
+      data-testid={`column-${stage}`}
+      data-stage-column={stage}
+      className="flex min-h-0 min-w-0 snap-start flex-col"
+    >
       <div className={`flex h-[142px] flex-none flex-col rounded-panel px-3.5 pt-3.5 pb-3 ${HEADS[stage]}`}>
         <div className="flex items-baseline justify-between text-[16px] leading-[22px] font-semibold">
           <span>{STAGE_NAMES[stage]}</span>
@@ -85,7 +90,7 @@ export const Column = memo(function Column({
           type="button"
           onClick={() => onAdd(stage)}
           aria-label={`Add deal to ${STAGE_NAMES[stage]}`}
-          className="mt-auto flex w-fit items-center gap-1 rounded text-[14px] leading-5 font-semibold underline underline-offset-[3px]"
+          className="mt-auto flex w-fit items-center gap-1 rounded text-[14px] leading-5 font-semibold underline underline-offset-[3px] touch:-my-3 touch:h-11"
         >
           <Icon name="plus" size={15} />
           Add deal

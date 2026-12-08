@@ -317,3 +317,40 @@ test.describe("with the sample data", () => {
     expect(scrolls).toBe(true);
   });
 });
+
+test.describe("on phones and tablets @devices", () => {
+  test.beforeAll(resetToSampleData);
+
+  test("the compact layout stacks everything in one column, in H10's order", async ({ page }) => {
+    test.skip(page.viewportSize()!.width >= 768, "The compact layout's own order");
+    await page.goto("/");
+    await expect(page.getByTestId("follow-up").first()).toBeVisible();
+    const parts = [
+      page.getByTestId("summary"),
+      page.getByTestId("revenue-this-month"),
+      section(page, "Follow-ups"),
+      page.getByRole("heading", { name: "Revenue won, last 12 months" }),
+      page.getByTestId("band-list"),
+      section(page, "Deals won"),
+      section(page, "Sales funnel"),
+      section(page, "Recent activity"),
+    ];
+    const tops: number[] = [];
+    for (const part of parts) tops.push((await part.boundingBox())!.y);
+    expect(tops).toEqual([...tops].sort((a, b) => a - b));
+  });
+
+  test("a tap on a chart shows what hovering shows, and a tap elsewhere hides it (H11)", async ({ page, hasTouch }) => {
+    test.skip(!hasTouch, "Needs a touch screen");
+    await page.goto("/");
+    const revenue = section(page, "Revenue won");
+    const chart = revenue.locator(".recharts-surface");
+    await chart.scrollIntoViewIfNeeded();
+    const box = (await chart.boundingBox())!;
+    await page.touchscreen.tap(box.x + box.width * 0.5, box.y + box.height * 0.6);
+    const tip = revenue.locator(".recharts-tooltip-wrapper");
+    await expect(tip).toContainText("$");
+    await page.getByRole("heading", { level: 1, name: "Dashboard" }).tap();
+    await expect(tip).toBeHidden();
+  });
+});

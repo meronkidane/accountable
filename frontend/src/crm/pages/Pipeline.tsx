@@ -19,10 +19,11 @@ export function Pipeline() {
   const totals = deals.data && boardTotals(deals.data);
 
   return (
-    <div className="relative flex h-[calc(100vh-68px)] min-h-[692px] flex-col">
+    // The page fills the screen between the bars, so only the board and each column scroll.
+    <div className="relative flex h-[calc(100dvh-var(--top-bar-space)-var(--bottom-bar-space))] min-h-[420px] flex-col lg:h-[calc(100vh-68px)] lg:min-h-[692px]">
       <PageHeader title="Pipeline" baseline>
         {totals && (
-          <div className="ml-auto flex items-baseline gap-7 text-[13px]">
+          <div className="flex flex-wrap items-baseline gap-x-7 gap-y-0.5 text-[13px] max-md:basis-full md:ml-auto">
             <div className="flex items-baseline gap-2">
               <b className="font-semibold">Open pipeline</b>
               <span className="num text-[20px] leading-[26px] font-medium tracking-[-0.02em]" data-testid="board-value">

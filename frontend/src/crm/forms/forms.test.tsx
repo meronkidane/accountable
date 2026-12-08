@@ -3,7 +3,7 @@ import type { ReactElement } from "react";
 import { toast } from "sonner";
 import { describe, expect, it, vi } from "vitest";
 
-import { META, SAMPLE_RECORD, mockApi, renderApp, user } from "../../test-utils";
+import { META, SAMPLE_RECORD, mockApi, renderApp, setScreen, user } from "../../test-utils";
 import type { ContactDetail, Deal, OrganizationDetail, TimelineEntry } from "../queries";
 import { EditActivity, LogActivity } from "./ActivityForm";
 import { ContactForm } from "./ContactForm";
@@ -140,6 +140,21 @@ describe.each(FORMS)("the $name form", ({ form, field, save, route, reply }) => 
     await screen.findByLabelText(field);
     return { calls, onClose, ...view };
   }
+
+  it("keeps what's typed and its errors when the device turns between a full-screen form and a dialog", async () => {
+    setScreen({ layout: "compact" });
+    await open({});
+    await user().clear(box(field));
+    await user().click(screen.getByRole("button", { name: save }));
+    const error = await screen.findByRole("alert");
+    const typedInto = box(field);
+    setScreen({ layout: "wide" });
+    expect(error.isConnected).toBe(true);
+    await user().type(box(field), "Turned");
+    setScreen({ layout: "compact" });
+    expect(box(field)).toBe(typedInto);
+    expect(box(field).value).toBe("Turned");
+  });
 
   it("stays open with what was typed if the save fails, and says so", async () => {
     const failure = vi.spyOn(toast, "error");
@@ -444,3 +459,51 @@ describe.each(DELETES.filter((item) => item.impact))(
     });
   },
 );
+
+describe("each field's keyboard on a phone or tablet (F13)", () => {
+  function attributes(label: string) {
+    const input = box(label);
+    return {
+      type: input.getAttribute("type"),
+      inputMode: input.getAttribute("inputmode"),
+      autoCapitalize: input.getAttribute("autocapitalize"),
+    };
+  }
+
+  it("gives the organization form a web address keyboard for Website, and capitals for the name and notes", async () => {
+    mockApi(READS);
+    renderApp(<OrganizationForm record={ORGANIZATION} onClose={vi.fn()} />);
+    await screen.findByLabelText("Name");
+    expect(attributes("Website")).toEqual({ type: "url", inputMode: null, autoCapitalize: "off" });
+    expect(attributes("Name").autoCapitalize).toBe("sentences");
+    expect(attributes("Notes").autoCapitalize).toBe("sentences");
+  });
+
+  it("gives the contact form the email keyboard and the phone keypad, in one column on a phone", async () => {
+    mockApi(READS);
+    renderApp(<ContactForm record={CONTACT} onClose={vi.fn()} />);
+    await screen.findByLabelText("Name");
+    expect(attributes("Email")).toEqual({ type: "email", inputMode: null, autoCapitalize: "off" });
+    expect(attributes("Phone").type).toBe("tel");
+    expect(attributes("Name").autoCapitalize).toBe("sentences");
+    expect(box("Email").closest(".grid")!.className).toContain("grid-cols-1 gap-3.5 md:grid-cols-2");
+  });
+
+  it("gives the deal form the number keypad for Value and Probability, keeping the date picker", async () => {
+    mockApi(READS);
+    renderApp(<DealForm record={DEAL} onClose={vi.fn()} />);
+    await screen.findByLabelText("Name");
+    expect(attributes("Value").inputMode).toBe("numeric");
+    expect(attributes("Probability").inputMode).toBe("numeric");
+    expect(attributes("Close date").type).toBe("date");
+    expect(attributes("Name").autoCapitalize).toBe("sentences");
+  });
+
+  it("starts an activity's description with a capital, keeping the date and time pickers", async () => {
+    mockApi(READS);
+    renderApp(<EditActivity entry={ENTRY} onClose={vi.fn()} />);
+    await screen.findByLabelText("Description");
+    expect(attributes("Description").autoCapitalize).toBe("sentences");
+    expect(attributes("When").type).toBe("datetime-local");
+  });
+});

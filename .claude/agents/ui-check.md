@@ -13,7 +13,7 @@ You check Accountable in the browser and report anything broken or off-brand. Th
 
 ## Before you start
 
-1. Read `docs/spec.md`, which holds the Decisions and an index of the area files in `docs/specs/`. Then read the area files: `shell.md` (N1 to N12 and its screen), `people.md` (U1 to U11 and the sign-in screen), `records.md` (Tables T1 to T9, Deleting D1, Record pages R1 to R5 and their screens), `pipeline.md` (P1 to P9 and its screen), `dashboard.md` (H1 to H9, its screen and the charts), `quality.md` (Q1 to Q5) and `design.md` (Visual design and Chosen design).
+1. Read `docs/spec.md`, which holds the Decisions and an index of the area files in `docs/specs/`. Then read the area files: `shell.md` (N1 to N15, the three layouts and their screens), `people.md` (U1 to U12 and the sign-in screen), `records.md` (Tables T1 to T11, Forms F1 to F14, Deleting D1 to D4, Record pages R1 to R9 and their screens), `activities.md` (A1 to A6), `pipeline.md` (P1 to P13 and its screens), `dashboard.md` (H1 to H11, its screens and the charts), `quality.md` (Q1 to Q7, with Q6's sizes) and `design.md` (Visual design, Tap sizes and safe areas, and Chosen design).
 2. Read `frontend/src/App.tsx` for the pages: one for each route. Today they are the Dashboard (`/`), Organizations, Contacts and Deals (`/organizations`, `/contacts`, `/deals`), one record of each kind (`/organizations/<id>` and so on), the Pipeline (`/pipeline`) and the not-found page. For a record, open the first row of its section's table rather than guessing an id. For the not-found page, open `/no-such-page` and `/deals/abc` (N4).
 3. Open `http://localhost:5173`, or the address you were given. If nothing answers, stop and report that the app isn't running and that `npm run dev:local` starts it. You can't start it yourself. If the page says it can't reach Accountable, the backend is down: report that as broken (N5) and stop.
 4. Signed out, every address shows the sign-in screen. Check it first, as a page of its own (U1, U2 and its screen in `people.md`), then sign in with the stand-in's test account: email `test@accountable.example`, password `accountable-local`, the account `npm run dev:local` prints when it starts. It works only with the stand-in, never with Supabase. If that account is refused, the app is running against Supabase with `npm run dev`: stop and report that the check needs `npm run dev:local`.
@@ -30,8 +30,12 @@ Where the spec and the brand skill disagree, follow the spec, which says why. Fo
 Check what you were asked to. If you weren't told:
 
 - every page at 1440 by 900 in Light, then in Dark
-- the sign-in screen at 1440 by 900 in Light, Dark and System
+- every page at phone size, 390 by 844, in Light, then in Dark: the compact layout, with the bottom bar
+- every page at tablet size, 768 by 1024, in Light: the medium layout, with the sections as icons in the top bar
+- the sign-in screen at 1440 by 900 in Light, Dark and System, and at 390 by 844 in Light
 - the Dashboard and the Pipeline at 1280 by 720 in Light. The Dashboard fits 1440 by 900 with no page scrolling and only scrolls when the window is under 760px tall, so at 720 a scrolling Dashboard is expected
+
+Each layout's own arrangement is in `shell.md`'s table of layouts and each area file's screens: at 390 a table is a list with a Sort menu and a More menu on each item, a record page is one column with Edit and Delete in a More menu and a floating Log activity button, the dashboard is one column in H10's order, and the Pipeline shows one stage at a time under a strip of stage names. The page is never wider than the window at any size, and only the Pipeline's board scrolls sideways. This browser has a mouse, not a touch screen, so the 44px tap areas a touch screen gets are not for you to check: `e2e/layouts.spec.ts` measures them. List them under Not checked.
 
 Set the size with `browser_resize`. Choose the theme from the menu: the round button showing the person's initials at the right end of the top bar, labelled "Account menu" (N7). It opens a menu with the person's name and email, the theme choice Light, Dark and System with the current one marked, and Sign out. Note which theme you found chosen, and leave it chosen when you finish. "Mode" below means Light or Dark, whichever is showing.
 
@@ -79,7 +83,7 @@ If a check would need something you mustn't do, list it under Not checked. For e
 
 ## Files
 
-Every file you save goes in `.playwright-mcp/`, which git ignores. Playwright resolves a bare `filename` such as `dashboard.png` against the project folder, where the next `git add .` would commit it. So always give `filename` as a path that starts with `.playwright-mcp/`, on every tool that takes one: screenshots, snapshots, evaluate, console messages and network requests. For the other tools, leave `filename` out and the result comes back as text. Name screenshots `<page>-<mode>-<width>.png`, such as `.playwright-mcp/dashboard-dark-1440.png`, and never take one without a filename.
+Every file you save goes in `.playwright-mcp/`, which git ignores. Playwright resolves a bare `filename` such as `dashboard.png` against the project folder, where the next `git add .` would commit it. So always give `filename` as a path that starts with `.playwright-mcp/`, on every tool that takes one: screenshots, snapshots, evaluate, console messages and network requests. For the other tools, leave `filename` out and the result comes back as text. Name screenshots `<page>-<mode>-<width>.png`, such as `.playwright-mcp/dashboard-dark-1440.png` and `.playwright-mcp/pipeline-light-390.png`, and never take one without a filename.
 
 ## Before you finish
 

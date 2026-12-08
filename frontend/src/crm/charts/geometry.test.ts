@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { REVENUE_MARGIN, funnelWidths, revenueEdges } from "./geometry";
+import { REVENUE_MARGIN, funnelWidths, labelledMonths, nameFits, revenueEdges, tooltipTrigger } from "./geometry";
 
 // The mockup's funnel figures, and the funnel's width at each window size.
 const VALUES = [1920500, 1573500, 1100500, 754500, 494500];
@@ -52,5 +52,39 @@ describe("revenueEdges", () => {
     expect(xAt(0)).toBeCloseTo(left, 5);
     expect(xAt(11)).toBeCloseTo(width - right, 5);
     expect(yAt(0)).toBeCloseTo(height - bottom, 5);
+  });
+});
+
+describe("funnelWidths on a phone", () => {
+  it("never draws a stage wider than the room left of the values, however narrow the panel", () => {
+    const widths = funnelWidths([100, 80, 50, 20, 10], 256, 152);
+    for (const width of widths) expect(width).toBeLessThanOrEqual(256 - 152 - 6);
+  });
+});
+
+describe("nameFits", () => {
+  it("keeps a short name inside a wide segment, and moves a long one out of a narrow one", () => {
+    expect(nameFits("Won", 60)).toBe(true);
+    expect(nameFits("Negotiation", 92)).toBe(true);
+    expect(nameFits("Negotiation", 80)).toBe(false);
+  });
+});
+
+describe("labelledMonths", () => {
+  it("labels every month, or every other, in the wide layout, always ending at the current one", () => {
+    expect(labelledMonths(12, "wide", 1)).toHaveLength(12);
+    expect(labelledMonths(12, "wide", 2)).toEqual([1, 3, 5, 7, 9, 11]);
+  });
+
+  it.each(["compact", "medium"] as const)("labels every third month in the %s layout", (layout) => {
+    expect(labelledMonths(12, layout, 1)).toEqual([2, 5, 8, 11]);
+    expect(labelledMonths(12, layout, 2)).toEqual([2, 5, 8, 11]);
+  });
+});
+
+describe("tooltipTrigger", () => {
+  it("shows tooltips on a tap with touch, and on hover with a mouse", () => {
+    expect(tooltipTrigger(true)).toBe("click");
+    expect(tooltipTrigger(false)).toBe("hover");
   });
 });

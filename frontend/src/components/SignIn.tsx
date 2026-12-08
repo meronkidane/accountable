@@ -26,17 +26,27 @@ export function SignIn() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-5">
+    // Centred with auto margins rather than by the flexbox, so on a short window, or with a
+    // phone's keyboard up, the page scrolls to the panel instead of cutting its top off.
+    <main className="flex min-h-dvh flex-col p-4 safe-x md:p-5">
       <title>Sign in | Accountable</title>
       <form
         aria-label="Sign in"
-        className="panel flex w-[400px] max-w-full flex-col gap-4 px-7 py-7"
+        className="panel m-auto flex w-[400px] max-w-full flex-col gap-4 px-5 py-6 md:px-7 md:py-7"
         noValidate
         onSubmit={submit}
       >
         <h1 className="text-center text-[22px] leading-7 font-semibold">Accountable</h1>
         <Field label="Email" htmlFor="sign-in-email">
-          <input id="sign-in-email" name="email" type="email" autoComplete="username" className="input" />
+          <input
+            id="sign-in-email"
+            name="email"
+            type="email"
+            autoComplete="username"
+            autoCapitalize="off"
+            spellCheck={false}
+            className="input"
+          />
         </Field>
         <Field label="Password" htmlFor="sign-in-password">
           <input

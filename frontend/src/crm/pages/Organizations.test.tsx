@@ -1,7 +1,7 @@
 import { screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { META, mockApi, renderApp, user } from "../../test-utils";
+import { META, mockApi, renderApp, setScreen, user } from "../../test-utils";
 import type { OrganizationRow } from "../queries";
 import { Organizations } from "./Organizations";
 
@@ -138,5 +138,26 @@ describe("the organizations page", () => {
     await user().click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("51-60 of 60")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Org 60" })).toBeTruthy();
+  });
+});
+
+describe("the organizations page on other screens", () => {
+  it("lists each organization by name and industry in the compact layout", async () => {
+    setScreen({ layout: "compact" });
+    show([HARBOR]);
+    const item = await screen.findByRole("link", { name: /Harbor & Pine/ });
+    expect(item.textContent).toBe("Harbor & PineRetail");
+    expect(item.getAttribute("href")).toBe("/organizations/1");
+    expect(screen.getByRole("button", { name: "More for Harbor & Pine" })).toBeTruthy();
+  });
+
+  it("leaves Website, Contacts and Last activity out of the medium layout (T11)", async () => {
+    show([HARBOR]);
+    await screen.findByRole("table");
+    const wideOnly = screen
+      .getAllByRole("columnheader")
+      .filter((heading) => heading.className.includes("max-lg:hidden"))
+      .map((heading) => heading.textContent);
+    expect(wideOnly).toEqual(["Website", "Contacts", "Last activity"]);
   });
 });

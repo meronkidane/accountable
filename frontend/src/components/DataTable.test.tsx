@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { MemoryRouter, useLocation } from "react-router";
 
 import { ApiError } from "../lib/api";
-import { user } from "../test-utils";
-import { DataTable, type TableColumn } from "./DataTable";
+import { setScreen, user } from "../test-utils";
+import { DataTable, ItemLines, type TableColumn } from "./DataTable";
 
 type Row = { id: number; name: string; city: string | null; stage: string; amount: number | null };
 
@@ -12,7 +12,7 @@ const STAGE_ORDER = ["new", "qualified", "won"];
 
 const COLUMNS: TableColumn<Row>[] = [
   { id: "name", header: "Name", value: (row) => row.name, searchable: true },
-  { id: "city", header: "City", value: (row) => row.city, searchable: true },
+  { id: "city", header: "City", value: (row) => row.city, searchable: true, show: "wide" },
   {
     id: "stage",
     header: "Stage",
@@ -56,6 +56,8 @@ function show(rows: Row[] | undefined, address = "/", extra = {}) {
         rowId={(row) => row.id}
         rowName={(row) => row.name}
         rowHref={(row) => `/things/${row.id}`}
+        listItem={(row) => <ItemLines name={row.name} details={row.stage} />}
+        rowTone={(row) => (row.stage === "won" ? "late" : undefined)}
         {...handlers}
         {...extra}
       />
@@ -210,6 +212,7 @@ describe("an address past the end", () => {
           rowId={(row) => row.id}
           rowName={(row) => row.name}
           rowHref={(row) => `/things/${row.id}`}
+          listItem={(row) => row.name}
           onAdd={vi.fn()}
           onEdit={vi.fn()}
           onDelete={vi.fn()}
@@ -423,5 +426,97 @@ describe("rows", () => {
   it("links each row to its record", () => {
     show(ROWS);
     expect(screen.getByRole("link", { name: "Bravo" }).getAttribute("href")).toBe("/things/1");
+  });
+});
+
+describe("in the medium layout", () => {
+  it("leaves out the columns marked wide, by CSS, so a sort on one stays in force", () => {
+    show(ROWS, "/?sort=city&dir=asc");
+    const city = screen.getByRole("columnheader", { name: /City/ });
+    expect(city.className).toContain("max-lg:hidden");
+    expect(city.getAttribute("aria-sort")).toBe("ascending");
+    expect(screen.getByRole("columnheader", { name: /Name/ }).className).not.toContain("max-lg:hidden");
+    for (const row of screen.getAllByRole("row").slice(1)) {
+      expect(within(row).getAllByRole("cell")[1].className).toContain("max-lg:hidden");
+    }
+  });
+
+  it("gives rows 48px and the sort headings a 44px tap area on a touch screen", () => {
+    show(ROWS);
+    expect(screen.getAllByRole("row")[1].className).toContain("touch:h-12");
+    expect(screen.getByRole("button", { name: "Name" }).className).toContain("touch:min-h-11");
+  });
+});
+
+describe("in the compact layout", () => {
+  function items() {
+    return within(screen.getByRole("list", { name: "things" })).getAllByRole("listitem");
+  }
+
+  function itemNames() {
+    return items().map((item) => within(item).getByRole("link").textContent);
+  }
+
+  it("is a list of links in place of the table, each item from listItem", () => {
+    setScreen({ layout: "compact" });
+    show(ROWS);
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(itemNames()).toEqual(["alphanew", "Bravowon", "Charliequalified"]);
+    expect(within(items()[0]).getByRole("link").getAttribute("href")).toBe("/things/2");
+  });
+
+  it("tints the items rowTone marks late", () => {
+    setScreen({ layout: "compact" });
+    show(ROWS);
+    expect(items().map((item) => item.dataset.tone ?? "")).toEqual(["", "late", ""]);
+  });
+
+  it("puts Edit and Delete in each item's More menu", async () => {
+    setScreen({ layout: "compact" });
+    const { onEdit, onDelete } = show(ROWS);
+    await user().click(screen.getByRole("button", { name: "More for Bravo" }));
+    await user().click(screen.getByRole("menuitem", { name: "Edit" }));
+    expect(onEdit).toHaveBeenCalledWith(ROWS[0]);
+    await user().click(screen.getByRole("button", { name: "More for Bravo" }));
+    await user().click(screen.getByRole("menuitem", { name: "Delete" }));
+    expect(onDelete).toHaveBeenCalledWith(ROWS[0]);
+  });
+
+  it("sorts from the Sort menu, which offers every column and marks the current one", async () => {
+    setScreen({ layout: "compact" });
+    show(ROWS);
+    const sortButton = screen.getByRole("button", { name: "Sort by Name, ascending" });
+    await user().click(sortButton);
+    const menu = within(screen.getByRole("menu", { name: "Sort by" }));
+    expect(menu.getAllByRole("menuitemcheckbox").map((item) => item.getAttribute("aria-label"))).toEqual(
+      COLUMNS.map((column) => (column.id === "name" ? "Name, ascending" : column.header)),
+    );
+    expect(menu.getByRole("menuitemcheckbox", { name: "Name, ascending" }).getAttribute("aria-checked")).toBe("true");
+
+    await user().click(menu.getByRole("menuitemcheckbox", { name: "City" }));
+    expect(address()).toBe("?sort=city&dir=asc");
+    expect(itemNames()).toEqual(["Charliequalified", "Bravowon", "alphanew"]);
+
+    // The current column again reverses it.
+    await user().click(screen.getByRole("button", { name: "Sort by City, ascending" }));
+    await user().click(screen.getByRole("menuitemcheckbox", { name: "City, ascending" }));
+    expect(address()).toBe("?sort=city&dir=desc");
+  });
+
+  it("keeps search, sort and page when the device turns", async () => {
+    setScreen({ layout: "compact" });
+    show(many(120), "/?q=row&sort=amount&dir=desc&page=2");
+    expect(itemNames()[0]).toBe("Row 070new");
+    setScreen({ layout: "wide" });
+    expect(names()[0]).toBe("Row 070");
+    expect(address()).toBe("?q=row&sort=amount&dir=desc&page=2");
+  });
+
+  it("pages with Previous and Next either side of the page number", async () => {
+    setScreen({ layout: "compact" });
+    show(many(120), "/?page=2");
+    expect(screen.getByText("Page 2 of 3")).toBeTruthy();
+    await user().click(screen.getByRole("button", { name: "Next" }));
+    expect(address()).toBe("?page=3");
   });
 });
