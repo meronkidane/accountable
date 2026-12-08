@@ -1,6 +1,7 @@
 # Git hooks. npm install sets them up, through the prepare script.
 # The pre-commit hook formats the staged files and puts them back in the commit,
-# then runs lint, types and gitleaks on what's staged. It leaves the tests to
+# then runs lint, types and gitleaks on what's staged, and refuses the commit if a
+# new file isn't staged. It leaves the tests to
 # npm run check, so that a commit stays quick.
 
 pre-commit:
@@ -37,3 +38,15 @@ pre-commit:
             run: npx tsc --noEmit -p .
           - name: gitleaks
             run: gitleaks git --pre-commit --staged --no-banner --redact .
+          # Two reviews found new files left out of a commit while tracked files used them.
+          # A file meant to stay out of git belongs in .gitignore.
+          - name: untracked
+            run: >-
+              files=$(git ls-files --others --exclude-standard);
+              if [ -n "$files" ]; then
+              echo "These new files aren't staged, so this commit would leave them out:";
+              echo "$files";
+              echo "Stage them with git add, or add them to .gitignore.";
+              echo "To commit without them on purpose: LEFTHOOK_EXCLUDE=untracked git commit";
+              exit 1;
+              fi

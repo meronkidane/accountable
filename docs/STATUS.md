@@ -301,7 +301,7 @@ Two project subagents in `.claude/agents/`, both on Sonnet, so a different model
 - **ui-check's screenshots** go in `.playwright-mcp/` as `<page>-<mode>-<width>.png`. Playwright resolves a bare filename against the project folder, where `git add .` would commit it, so every filename starts with `.playwright-mcp/`.
 - **ui-check's limits:** its tools are Read, Grep, Glob and the Playwright tools that look, with none that type, drag, upload or run code. Its instructions keep it from saving, deleting, ticking follow-ups, moving cards, pressing Enter or Space, sending requests or writing storage from page scripts, and opening anything but the local app. It has no hook, so those rules rest on its instructions and its tool list.
 
-Still to do: try each one, as Week 1 Day 5 asks. Run ui-check on the Dashboard and the Pipeline with the app running, and the reviewer on the commit "Deploy: harness improved".
+Both have since been used on a real change: the reviewer and ui-check on `responsive`.
 
 ## Sign-in, search and a user menu
 
@@ -319,7 +319,7 @@ The `multi-user` change, built to `docs/changes/multi-user/plan.md`. A small tea
 1. **Deploy to Render by hand**, following [Deploy to Render](#deploy-to-render), and sign in at its `onrender.com` address as two people. Nothing has run on Render yet.
 2. **Whether Render's `.venv` survives from build to start.** `scripts/start.mjs` runs `uv run --no-sync`, which expects the build's `uv sync` to have left `.venv` in place. If the first deploy can't find uvicorn or the packages, drop `--no-sync` from `scripts/start.mjs`, so the start syncs them itself.
 3. **The rest of the by-hand check:** signing in as a second person in another browser, the success criteria by hand, and ui-check on `npm run dev:local`, signed in and out, in Light, Dark and System, at 1440 by 900 and 1280 by 720.
-4. **Review**, then `docs/IMPROVE.md` before the merge.
+4. **Review:** `multi-user` merged without one. `docs/INDEPENDENT_REVIEW.md` compared it with `main` after the merge, when both pointed at the same commit, so it reviewed nothing. Nothing records a `docs/IMPROVE.md` round for it either.
 
 ## Phones and tablets
 
@@ -342,7 +342,7 @@ The `responsive` change, built to `docs/changes/responsive/plan.md`. Accountable
 
 A review of `responsive` against `main` using `docs/REVIEW.md`:
 
-1. **Important: about 44 new files are untracked**, among them `lib/layout.ts`, `MoreMenu.tsx`, `MoveMenu.tsx`, `StageStrip.tsx`, `test-screen.ts` and the new specs, which tracked files import. Commit with `git add -A`, and check `git status --short` shows no `??` before committing. Left for the commit, which is the project owner's.
+1. **Important: about 44 new files are untracked**, among them `lib/layout.ts`, `MoreMenu.tsx`, `MoveMenu.tsx`, `StageStrip.tsx`, `test-screen.ts` and the new specs, which tracked files import. Fixed: all of them went into the commit, and `git status` shows nothing untracked. It's the second time, so the pre-commit hook now refuses a commit that leaves out a new file: see [Harness](#harness-1).
 2. **Nit, fixed:** Escape on a window widened with the compact search panel open went back a page. The panel's history entry now counts only in the compact layout. `Search.test.tsx` has a test that failed before the fix.
 3. **Nit, fixed:** the full-screen form scrolled the focused field into view on every scroll of the visible area, which could pull a person back while scrolling on an iPhone. Now only when the keyboard comes up or goes, which resizes the visible area.
 4. **Nit, fixed:** STATUS suggested adding the app to the home screen, which the intent leaves out.
@@ -354,8 +354,15 @@ A review of `responsive` against `main` using `docs/REVIEW.md`:
 - **The overflow check missed clipped text:** today's date at 768px was cut off under the search box, which only a screenshot showed. It happened once, so it's noted here rather than given a check.
 - **The spec fell short of the code again before review,** in the date, the 1024 to 1279px top bar, the band and the funnel, but the list-by-list check in `AGENTS.md` found each one before the review did, and the review found none.
 
+The `docs/IMPROVE.md` round at Deploy:
+
+- **New files left out of a commit, for the second time.** The third `mvp` review found `vite.config.ts`'s fixes and the `0002` migration never committed, and this review found about 44 untracked files that tracked files import. A tool can catch it, so `lefthook.yml` has a new pre-commit job, `untracked`, which refuses the commit while any new file is neither staged nor in `.gitignore`, and names each one. `LEFTHOOK_EXCLUDE=untracked git commit` leaves them out on purpose. Shown with an untracked `frontend/src/lib/zz-forgotten.ts`: before, `lefthook run pre-commit --force` passed every job; after, the `untracked` job failed and named the file, and once the file was gone it passed. `docs/TECH_STACK.md` says so.
+- **The flaky mouse drag, for the second time, isn't found yet.** It looked like dnd-kit's stale position: its drag end reads the position from the last render, so a release before the board has drawn the last move would drop where it last drew. A temporary spec tried to force that, dropping a card from New above B in Proposal. It didn't fail once in 42 runs: 6 with the CPU slowed 20 times, 12 slowed 80 times on 4 workers, 8 sending the last move and the release together, and 16 doing both at 30 times on 4 workers. So that cause isn't shown, and nothing in the board or the drag helpers changed. The spec was removed. [Still to do](#still-to-do-1) keeps the open item.
+- **The `multi-user` review compared nothing.** It ran after the merge, with the branch and `main` on the same commit. `docs/IMPROVE.md` now asks for a check that the review covered the change.
+- **`npm run check` at the end of the round:** the first run had two failures, both in `layouts.spec.ts` on `tablet-chrome`, "every screen fits the window" and "a form, a delete dialog, the menu and search fit the window too", with no app code changed and nothing edited during the run. `layouts.spec.ts` alone then passed in both projects, and the next full run passed all 3,130 tests. Its error message was lost, because only the end of the output was kept, so the cause isn't known. It's the first time, so it's only noted here. Keep the whole output of a failing run next time.
+
 ### Still to do
 
-1. **Mouse drags are flaky under load.** `pipeline.spec.ts`'s "a card dropped at the top, middle or bottom of a column stays there after a refresh" failed 2 to 3 times in 40 on 8 workers, dropping Middle below B instead of above it, and once the WebKit walk in `quality.spec.ts` didn't land a card in Lost. It's the same with the card's drag handlers on its link or on the wrapper around it, so moving them didn't cause it. Whether it predates this change, which also changed the board's sensors, isn't known: that needs the same 40 runs on `main`. Dark mode's one-off failure was a mouse drag too, so this has now happened twice and needs its cause found, not a rerun.
+1. **Mouse drags are flaky under load.** `pipeline.spec.ts`'s "a card dropped at the top, middle or bottom of a column stays there after a refresh" failed 2 to 3 times in 40 on 8 workers, dropping Middle below B instead of above it, and once the WebKit walk in `quality.spec.ts` didn't land a card in Lost. It's the same with the card's drag handlers on its link or on the wrapper around it, so moving them didn't cause it. Whether it predates this change, which also changed the board's sensors, isn't known: that needs the same 40 runs on `main`. Dark mode's one-off failure was a mouse drag too, so this has now happened twice and needs its cause found, not a rerun. Releasing before the board has drawn the last move didn't reproduce it in 42 runs, so the next step is the 40 runs on `main`, then a trace of a failing run, with `--repeat-each` on the one test.
 2. **Firefox and Edge by hand**, at laptop size and with a window dragged narrow. Not done: only Chrome and WebKit are installed here.
 3. **The project owner on real devices:** a real iPhone, a real Android phone and a tablet, first through `npm run dev:local -- --wifi`, then on the deployed app, signing in and out and turning the device partway through a form (criteria 8 and 9), with the final say on how it looks. WebKit isn't Safari on an iPhone, so the keyboard, the notch and zooming are only proven there.
